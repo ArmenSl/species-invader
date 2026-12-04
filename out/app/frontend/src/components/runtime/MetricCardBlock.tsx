@@ -1,0 +1,70 @@
+import React, { CSSProperties, useEffect, useState } from "react";
+import { apiRequest } from "../../api/generated/client";
+import { MetricCardComponent } from "../charts/MetricCardComponent";
+import { aggregate, normalizeAggregation } from "./aggregate";
+import { applyFilter, extractRows, parseFilterExpression } from "./bindingData";
+import { useDataVersion } from "./dataVersion";
+
+export interface MetricCardBlockProps {
+  id: string;
+  metric?: Record<string, any>;
+  dataBinding?: Record<string, any>;
+  styles?: CSSProperties;
+  className?: string;
+}
+
+// The card's value over all records: its aggregation over the bound field,
+// else the field's sum, else the number of records.
+const metricValue = (data: any[], dataField?: string, aggregation?: string): number => {
+  const resolved = normalizeAggregation(aggregation) ?? (dataField ? "sum" : "count");
+  return aggregate(data || [], resolved, dataField);
+};
+
+export const MetricCardBlock: React.FC<MetricCardBlockProps> = ({
+  id,
+  metric,
+  dataBinding,
+  styles,
+  className,
+}) => {
+  const [value, setValue] = useState<number>(metric?.value ?? 0);
+  const dataVersion = useDataVersion();
+
+  useEffect(() => {
+    const endpoint = dataBinding?.endpoint;
+    if (!endpoint) return;
+    // The filter applies to the rows the endpoint returns, as on a chart.
+    const parsedFilter = parseFilterExpression(dataBinding?.filter_expression || dataBinding?.filter);
+
+    apiRequest<unknown>("GET", endpoint)
+      .then((body) => {
+        const data = applyFilter(extractRows(body), parsedFilter);
+        setValue(metricValue(data, dataBinding?.data_field, dataBinding?.aggregation));
+      })
+      .catch(() => {
+        setValue(metric?.value ?? 0);
+      });
+  }, [
+    dataBinding?.endpoint,
+    dataBinding?.filter,
+    dataBinding?.filter_expression,
+    dataBinding?.data_field,
+    dataBinding?.aggregation,
+    metric?.value,
+    dataVersion,
+  ]);
+
+  return (
+    <MetricCardComponent
+      id={id}
+      metric-title={metric?.metricTitle}
+      format={metric?.format}
+      value-color={metric?.valueColor}
+      value-size={metric?.valueSize}
+      value={value}
+      data_binding={dataBinding}
+      styles={styles}
+      className={className}
+    />
+  );
+};

@@ -1,0 +1,1930 @@
+import React, { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import axios from "axios";
+import { API_BASE_URL } from "../../api/generated/client";
+import { createPortal } from "react-dom";
+import { useInRouterContext, useNavigate } from "react-router-dom";
+import { useTableContext } from "../../contexts/TableContext";
+import { notifyDataChanged, useDataVersion } from "../runtime/dataVersion";
+import { applyFilter, parseFilterExpression } from "../runtime/bindingData";
+import { coerceLookupTarget, fetchLookupOptions, lookupOptionLabel, lookupOptionValue } from "../runtime/lookup";
+import { humanize } from "../runtime/humanize";
+import { ColumnFilter } from "./ColumnFilter";
+import { ColumnSort } from "./ColumnSort";
+import "./TableComponent.css";
+
+// Attribute of an association class carried by an N:M relationship
+interface AssociationClassField {
+  name: string;
+  type?: string;
+  required?: boolean;
+  options?: string[];
+}
+
+// Association class attached to a list lookup column (e.g. Booking -> Room through ReservedRoom)
+interface AssociationClassMeta {
+  entity: string;
+  fields: AssociationClassField[];
+}
+
+interface TableColumn {
+  field: string;
+  label: string;
+  type?: string;
+  columnType?: string;
+  path?: string;
+  entity?: string;
+  options?: string[];
+  required?: boolean;
+  lookupField?: string;
+  targetField?: string;
+  targetType?: string;
+  relationshipKey?: string;
+  associationClass?: AssociationClassMeta;
+  // The model's default for the attribute (e.g. an enumeration literal); preselected for new records
+  defaultValue?: any;
+  // Shown in the create/edit form but never edited or sent (e.g. a server-computed total)
+  readOnly?: boolean;
+  // The backend accepts null for it (an optional attribute)
+  nullable?: boolean;
+}
+
+interface TableOptions {
+  showHeader?: boolean;
+  stripedRows?: boolean;
+  showPagination?: boolean;
+  rowsPerPage?: number;
+  columns?: Array<{ field: string; label?: string; type?: string; column_type?: string; path?: string } | string>;
+  formColumns?: Array<{ field: string; label?: string; type?: string; column_type?: string; path?: string; lookup_field?: string; lookupField?: string } | string>;
+  form_columns?: Array<{ field: string; label?: string; type?: string; column_type?: string; path?: string; lookup_field?: string; lookupField?: string } | string>;
+  // Route a row click opens; each {field} is replaced by the row's value (e.g. "/orders/{id}").
+  rowLink?: string;
+  // Column filter values the table opens with, keyed by field, as its column filters write them.
+  initialFilters?: Record<string, string>;
+  // Shown when there are no rows, instead of "No data available for <entity>."
+  emptyText?: string;
+  // Extra buttons on every row.
+  rowActions?: Array<{ label: string; onClick: (row: any) => void }>;
+}
+
+interface Props {
+  id: string;
+  title?: string;
+  data?: any[];
+  options?: TableOptions;
+  styles?: CSSProperties;
+  className?: string;
+  dataBinding?: Record<string, any>;
+}
+
+// Stable fallbacks: a fresh `[]` per render would invalidate the columns ->
+// formColumns memo chain on every render and re-trigger the modal effects.
+const EMPTY_COLUMNS: any[] = [];
+const EMPTY_FILTERS: Record<string, string> = {};
+
+const formatCellValue = (value: any): string => {
+  if (value === null || value === undefined) {
+    return "";
+  }
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  if (value instanceof Date) {
+    return value.toLocaleString();
+  }
+  return JSON.stringify(value);
+};
+
+// Helper to get value from nested path (e.g., customer.age)
+const getNestedValue = (obj: any, path: string): any => {
+  return path.split('.').reduce((current, key) => current?.[key], obj);
+};
+
+// A row link with each {field} replaced by the row's URL-encoded value.
+const resolveRowLink = (template: string, row: any): string =>
+  template.replace(/\{([\w.]+)\}/g, (_, field: string) => encodeURIComponent(String(getNestedValue(row, field) ?? "")));
+
+// Selection follows the record, never its position after sorting/filtering.
+// JSON preserves composite-key boundaries (unlike joining key parts with '/').
+const getRowKey = (row: any, keyFields?: string[]): string | undefined => {
+  if (!row) return undefined;
+  const parts = Array.isArray(keyFields) && keyFields.length > 0
+    ? keyFields.map((field) => row[field])
+    : [row.id ?? row.ID ?? row.Id];
+  return parts.every((part) => typeof part === 'string' || typeof part === 'number')
+    ? JSON.stringify(parts)
+    : undefined;
+};
+
+export const TableComponent: React.FC<Props> = ({
+  id,
+  title,
+  data,
+  options,
+  styles,
+  className,
+  dataBinding,
+}) => {
+  // Local state for table data
+  const [tableData, setTableData] = useState<any[]>(data ?? []);
+  const { selectedRows, setSelectedRow, registerTableActions } = useTableContext();
+  const selectedRow = selectedRows[id];
+  const rowKeyFields: string[] | undefined = dataBinding?.row_key_fields ?? dataBinding?.rowKeyFields;
+  const selectedRowKey = getRowKey(selectedRow, rowKeyFields);
+  const [columnFilters, setColumnFilters] = useState<Record<string, string>>(() => ({ ...(options?.initialFilters ?? {}) }));
+  // Outside a router (a component test) a row link has nothing to open; that never changes while mounted.
+  const navigate = useInRouterContext() ? useNavigate() : undefined; // eslint-disable-line react-hooks/rules-of-hooks
+  // The GUI model's filter on the bound data, applied as charts and metric cards apply it.
+  const bindingFilter = useMemo(
+    () => parseFilterExpression(dataBinding?.filter_expression || dataBinding?.filter),
+    [dataBinding?.filter_expression, dataBinding?.filter]
+  );
+  const [sortConfig, setSortConfig] = useState<{ field: string; direction: 'asc' | 'desc' } | null>(null);
+
+  // Fetch table data from backend
+  const fetchTableData = async () => {
+    const endpoint = dataBinding?.endpoint
+      ? dataBinding.endpoint
+      : dataBinding?.entity
+        ? `/${dataBinding.entity}/`
+        : id
+          ? `/${id}/`
+          : "";
+    if (!endpoint) return;
+    const backendBase = API_BASE_URL;
+    
+    // Check if table has lookup columns - if so, request detailed data with joins
+    const hasLookupColumns = options?.columns?.some(
+      (col: any) => typeof col === 'object' && col.column_type === 'lookup'
+    );
+    
+    // The edit form prefills relationship selections from the related objects and
+    // the `<end>_links` payload, which only the detailed response carries - so any
+    // form lookup column (not just a displayed one) needs the detailed fetch.
+    // Without it the form opens with empty selections and a save would silently
+    // detach every relationship.
+    const hasLookupFormColumns = ((options as any)?.formColumns ?? (options as any)?.form_columns ?? []).some(
+      (col: any) => typeof col === 'object' && col && (
+        col.column_type === 'lookup' || col.columnType === 'lookup' || (col.association_class ?? col.associationClass)
+      )
+    );
+
+    // Add detailed=true query param if there are lookup columns (or a filter on a related field)
+    const urlParams = (hasLookupColumns || hasLookupFormColumns || bindingFilter?.hasNestedFields) ? '?detailed=true' : '';
+    const url = endpoint.startsWith("/") 
+      ? backendBase + endpoint + urlParams
+      : endpoint + urlParams;
+    
+    try {
+      const response = await axios.get(url);
+      if (Array.isArray(response.data)) {
+        setTableData(response.data);
+      } else if (response.data && typeof response.data === "object") {
+        setTableData(Array.isArray(response.data.results) ? response.data.results : [response.data]);
+      }
+    } catch (err) {
+      console.error("Error fetching table data:", err);
+    }
+  };
+
+  // Reload the rows after a write anywhere on the page (this table's included)
+  const dataVersion = useDataVersion();
+  const loadedVersion = useRef(dataVersion);
+  useEffect(() => {
+    if (dataVersion !== loadedVersion.current) {
+      loadedVersion.current = dataVersion;
+      fetchTableData();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataVersion]);
+
+  // Initial fetch and update on data prop change
+  useEffect(() => {
+    if (data && Array.isArray(data)) {
+      setTableData(data);
+    } else {
+      fetchTableData();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+  const resolvedOptions: Required<TableOptions> & { actionButtons: boolean } = {
+    showHeader: options?.showHeader ?? true,
+    stripedRows: options?.stripedRows ?? false,
+    showPagination: options?.showPagination ?? true,
+    rowsPerPage: options?.rowsPerPage ?? 5,
+    columns: options?.columns ?? EMPTY_COLUMNS,
+    formColumns: (options as any)?.formColumns ?? (options as any)?.form_columns ?? EMPTY_COLUMNS,
+    form_columns: (options as any)?.formColumns ?? (options as any)?.form_columns ?? EMPTY_COLUMNS,
+    actionButtons: (options as any)?.actionButtons ?? (options as any)?.["action-buttons"] ?? false,
+    rowLink: options?.rowLink ?? "",
+    initialFilters: options?.initialFilters ?? EMPTY_FILTERS,
+    emptyText: options?.emptyText ?? "",
+    rowActions: options?.rowActions ?? EMPTY_COLUMNS,
+  };
+
+  const normalizeOptionColumns = (rawColumns: any[]): TableColumn[] => {
+    if (!Array.isArray(rawColumns) || rawColumns.length === 0) {
+      return [];
+    }
+    return rawColumns
+      .filter((col): col is { field: string; label?: string; type?: string; column_type?: string; path?: string; entity?: string; options?: string[]; required?: boolean; lookup_field?: string; lookupField?: string } | string => Boolean(col))
+      .map((col) => {
+        if (typeof col === "string") {
+          return { field: col, label: humanize(col), type: "string" };
+        }
+        const actualField = col.column_type === "lookup" && col.path
+          ? col.path
+          : col.field;
+        const relationshipKey = col.column_type === "lookup" && col.path
+          ? col.path
+          : undefined;
+        const lookupField = (col as any).lookup_field ?? (col as any).lookupField ?? col.field;
+        const targetField = (col as any).target_field ?? (col as any).targetField;
+        const rawAssociationClass = (col as any).association_class ?? (col as any).associationClass;
+        const associationClass: AssociationClassMeta | undefined = rawAssociationClass
+          ? {
+              entity: rawAssociationClass.entity,
+              fields: Array.isArray(rawAssociationClass.fields) ? rawAssociationClass.fields : [],
+            }
+          : undefined;
+        return {
+          field: actualField,
+          label: humanize(col.label || col.field),
+          type: col.type || "string",
+          columnType: col.column_type,
+          path: col.path,
+          entity: col.entity,
+          options: col.options,
+          required: col.required ?? false,
+          defaultValue: (col as any).defaultValue ?? (col as any).default_value,
+          lookupField: col.column_type === "lookup" ? lookupField : undefined,
+          targetField: col.column_type === "lookup" ? targetField : undefined,
+          targetType: col.column_type === "lookup" ? ((col as any).target_type ?? (col as any).targetType) : undefined,
+          relationshipKey: relationshipKey,
+          associationClass: col.column_type === "lookup" ? associationClass : undefined,
+          readOnly: Boolean((col as any).readOnly ?? (col as any).read_only),
+          nullable: Boolean((col as any).nullable),
+        };
+      });
+  };
+
+  const normalizedRows = useMemo(() => {
+    if (!Array.isArray(tableData)) {
+      return [];
+    }
+    return applyFilter(tableData, bindingFilter)
+      .filter((row) => row !== null && row !== undefined)
+      .map((row) => {
+        if (row && typeof row === "object" && !Array.isArray(row)) {
+          return row;
+        }
+        return { value: row };
+      });
+  }, [tableData, bindingFilter]);
+
+  // Refresh the action context with the current row, or clear a deleted row.
+  // Unkeyed display-only rows use object identity; never guess another record.
+  useEffect(() => {
+    if (!selectedRow) return;
+    const currentRow = normalizedRows.find((row) => selectedRowKey === undefined
+      ? row === selectedRow
+      : getRowKey(row, rowKeyFields) === selectedRowKey);
+    if (currentRow !== selectedRow) setSelectedRow(id, currentRow ?? null);
+  }, [normalizedRows, selectedRow, selectedRowKey, rowKeyFields, id, setSelectedRow]);
+
+  const columns: TableColumn[] = useMemo(() => {
+    if (resolvedOptions.columns.length > 0) {
+      return normalizeOptionColumns(resolvedOptions.columns);
+    }
+
+    if (normalizedRows.length === 0) {
+      return [];
+    }
+
+    // Relationship payloads of the detailed response (related objects, `<end>_links`
+    // rows) are for the edit form, not for display as raw JSON columns
+    const isRelationshipPayload = (key: string, value: any) =>
+      key.endsWith("_links") ||
+      (Array.isArray(value) && (value.length === 0 || value.some((item) => item && typeof item === "object"))) ||
+      (value !== null && typeof value === "object" && !Array.isArray(value));
+    const columnOrder: string[] = [];
+    normalizedRows.forEach((row) => {
+      Object.keys(row || {}).forEach((key) => {
+        if (!columnOrder.includes(key) && !isRelationshipPayload(key, (row as any)[key])) {
+          columnOrder.push(key);
+        }
+      });
+    });
+
+    return columnOrder.map((field) => ({
+      field,
+      label: humanize(field),
+      type: "string",
+    }));
+  }, [normalizedRows, resolvedOptions.columns]);
+
+  const formColumns: TableColumn[] = useMemo(() => {
+    const normalizedFormColumns = normalizeOptionColumns(resolvedOptions.formColumns ?? []);
+    return normalizedFormColumns.length > 0 ? normalizedFormColumns : columns;
+  }, [columns, resolvedOptions.formColumns]);
+
+  // Apply column filters
+  const filteredRows = useMemo(() => {
+    if (Object.keys(columnFilters).length === 0) {
+      return normalizedRows;
+    }
+
+    return normalizedRows.filter((row) => {
+      return Object.entries(columnFilters).every(([field, filterValue]) => {
+        if (!filterValue) return true;
+
+        // Find the column definition to check if it's a lookup
+        const column = columns.find(col => col.field === field);
+        let cellValue;
+
+        // Handle lookup columns
+        if (column?.columnType === 'lookup' && column.lookupField) {
+          if (column.type === 'list') {
+            // For list lookups (e.g., books array), get array of nested values
+            const relatedArray = row[column.field];
+            if (Array.isArray(relatedArray)) {
+              // Extract all lookup field values and join them for filtering
+              cellValue = relatedArray
+                .map(item => item[column.lookupField!])
+                .filter(val => val !== null && val !== undefined)
+                .join(', ');
+            } else {
+              cellValue = '';
+            }
+          } else {
+            // For single lookups (e.g., library.name), get nested value
+            if (column.relationshipKey) {
+              cellValue = getNestedValue(row, `${column.relationshipKey}.${column.lookupField}`);
+            }
+            if (!cellValue) {
+              cellValue = getNestedValue(row, `${column.field}.${column.lookupField}`);
+            }
+          }
+        } else {
+          cellValue = row[field];
+        }
+
+        // Special operators that don't need a value
+        if (filterValue === "empty") {
+          return cellValue === null || cellValue === undefined || cellValue === "";
+        }
+        if (filterValue === "not_empty") {
+          return cellValue !== null && cellValue !== undefined && cellValue !== "";
+        }
+
+        // Parse operator and value (format: "operator:value")
+        const parts = filterValue.split(":");
+        const operator = parts[0];
+        const searchValue = parts.slice(1).join(":");
+
+        if (!searchValue && operator !== "empty" && operator !== "not_empty") {
+          // Backward compatibility: no operator means contains
+          return String(cellValue || "").toLowerCase().includes(filterValue.toLowerCase());
+        }
+
+        // Handle null/undefined
+        if (cellValue === null || cellValue === undefined) {
+          return false;
+        }
+
+        const cellStr = String(cellValue).toLowerCase();
+        const searchStr = searchValue.toLowerCase();
+
+        // String operators
+        if (operator === "contains") {
+          return cellStr.includes(searchStr);
+        }
+        if (operator === "equals") {
+          return cellStr === searchStr;
+        }
+        if (operator === "starts_with") {
+          return cellStr.startsWith(searchStr);
+        }
+        if (operator === "ends_with") {
+          return cellStr.endsWith(searchStr);
+        }
+
+        // Numeric/Date operators
+        const cellNum = Number(cellValue);
+        const searchNum = Number(searchValue);
+
+        // Try numeric comparison first
+        if (!isNaN(cellNum) && !isNaN(searchNum)) {
+          if (operator === "eq") return cellNum === searchNum;
+          if (operator === "ne") return cellNum !== searchNum;
+          if (operator === "gt") return cellNum > searchNum;
+          if (operator === "gte") return cellNum >= searchNum;
+          if (operator === "lt") return cellNum < searchNum;
+          if (operator === "lte") return cellNum <= searchNum;
+        }
+
+        // Try date comparison
+        const cellDate = new Date(cellValue);
+        const searchDate = new Date(searchValue);
+        
+        if (!isNaN(cellDate.getTime()) && !isNaN(searchDate.getTime())) {
+          if (operator === "eq") return cellDate.getTime() === searchDate.getTime();
+          if (operator === "ne") return cellDate.getTime() !== searchDate.getTime();
+          if (operator === "gt") return cellDate.getTime() > searchDate.getTime();
+          if (operator === "gte") return cellDate.getTime() >= searchDate.getTime();
+          if (operator === "lt") return cellDate.getTime() < searchDate.getTime();
+          if (operator === "lte") return cellDate.getTime() <= searchDate.getTime();
+        }
+
+        // String comparison as fallback
+        if (operator === "eq") return cellStr === searchStr;
+        if (operator === "ne") return cellStr !== searchStr;
+        if (operator === "gt") return cellStr > searchStr;
+        if (operator === "gte") return cellStr >= searchStr;
+        if (operator === "lt") return cellStr < searchStr;
+        if (operator === "lte") return cellStr <= searchStr;
+
+        return false;
+      });
+    });
+  }, [normalizedRows, columnFilters, columns]);
+
+  const handleFilterChange = (field: string, value: string) => {
+    setColumnFilters((prev) => {
+      if (!value) {
+        const newFilters = { ...prev };
+        delete newFilters[field];
+        return newFilters;
+      }
+      return { ...prev, [field]: value };
+    });
+    setCurrentPage(1); // Reset to first page when filtering
+  };
+
+  const handleSortChange = (field: string) => {
+    setSortConfig((prev) => {
+      if (!prev || prev.field !== field) {
+        return { field, direction: 'asc' };
+      }
+      if (prev.direction === 'asc') {
+        return { field, direction: 'desc' };
+      }
+      return null; // Remove sorting
+    });
+  };
+
+  // Apply sorting after filtering
+  const sortedAndFilteredRows = useMemo(() => {
+    if (!sortConfig) {
+      return filteredRows;
+    }
+
+    const sorted = [...filteredRows].sort((a, b) => {
+      const aValue = a[sortConfig.field];
+      const bValue = b[sortConfig.field];
+
+      // Handle null/undefined
+      if (aValue === null || aValue === undefined) return 1;
+      if (bValue === null || bValue === undefined) return -1;
+
+      // Detect type and sort accordingly
+      const aNum = Number(aValue);
+      const bNum = Number(bValue);
+
+      // If both are valid numbers, sort numerically
+      if (!isNaN(aNum) && !isNaN(bNum)) {
+        return sortConfig.direction === 'asc' ? aNum - bNum : bNum - aNum;
+      }
+
+      // Try date parsing
+      const aDate = new Date(aValue);
+      const bDate = new Date(bValue);
+      if (!isNaN(aDate.getTime()) && !isNaN(bDate.getTime())) {
+        return sortConfig.direction === 'asc' 
+          ? aDate.getTime() - bDate.getTime() 
+          : bDate.getTime() - aDate.getTime();
+      }
+
+      // Default to string comparison
+      const aStr = String(aValue).toLowerCase();
+      const bStr = String(bValue).toLowerCase();
+      
+      if (sortConfig.direction === 'asc') {
+        return aStr < bStr ? -1 : aStr > bStr ? 1 : 0;
+      } else {
+        return bStr < aStr ? -1 : bStr > aStr ? 1 : 0;
+      }
+    });
+
+    return sorted;
+  }, [filteredRows, sortConfig]);
+
+  const pageSize = Math.max(
+    1,
+    Number.isFinite(Number(resolvedOptions.rowsPerPage))
+      ? Number(resolvedOptions.rowsPerPage)
+      : 5
+  );
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [showModal, setShowModal] = useState(false);
+  const [formValues, setFormValues] = useState<Record<string, any>>({});
+  const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
+  const [editRowData, setEditRowData] = useState<any>(null);
+  // Relationship fields the edited row did not carry: their selection is unknown,
+  // so an untouched one is left out of the save instead of being sent as empty.
+  const [unknownRelationshipFields, setUnknownRelationshipFields] = useState<string[]>([]);
+  // Message of the last failed row action (e.g. a delete the backend refused)
+  const [rowActionError, setRowActionError] = useState<string>("");
+  const [lookupOptions, setLookupOptions] = useState<Record<string, any[]>>({});
+  const [validationError, setValidationError] = useState<string>("");
+  // Association class attributes of the selected targets, keyed by
+  // { [column field]: { [target id]: { [association class attribute]: value } } }
+  const [linkAttrValues, setLinkAttrValues] = useState<Record<string, Record<string, Record<string, any>>>>({});
+  // Text filters for the multi-select option lists, keyed by column field
+  const [lookupFilters, setLookupFilters] = useState<Record<string, string>>({});
+
+  const getLinkAttrValue = (field: string, targetId: string, attribute: string): any => {
+    return linkAttrValues[field]?.[targetId]?.[attribute] ?? "";
+  };
+
+  const setLinkAttrValue = (field: string, targetId: string, attribute: string, value: any) => {
+    setLinkAttrValues(prev => ({
+      ...prev,
+      [field]: {
+        ...(prev[field] ?? {}),
+        [targetId]: { ...((prev[field] ?? {})[targetId] ?? {}), [attribute]: value },
+      },
+    }));
+  };
+
+  // Convert an association class attribute to the type expected by the API
+  const coerceLinkAttrValue = (type: string | undefined, value: any): any => {
+    if (type === 'int') {
+      const intValue = parseInt(value, 10);
+      return isNaN(intValue) ? 0 : intValue;
+    }
+    if (type === 'float') {
+      const floatValue = parseFloat(value);
+      return isNaN(floatValue) ? 0 : floatValue;
+    }
+    if (type === 'bool' || type === 'boolean') {
+      return Boolean(value);
+    }
+    return value;
+  };
+
+  // Label shown for a related record (same fallbacks as the lookup selects)
+  const getLookupOptionLabel = (col: TableColumn, targetId: string): string => {
+    const options = lookupOptions[(col.entity || "").toLowerCase()] || [];
+    const option = options.find((item: any) => lookupOptionValue(col, item) === String(targetId));
+    if (!option) {
+      return `ID: ${targetId}`;
+    }
+    return lookupOptionLabel(col, option);
+  };
+
+  // Text of a display-only form field: the edited row's value (a related
+  // record's display field for a lookup); empty for a new record.
+  const readOnlyText = (col: TableColumn): string => {
+    if (col.columnType === 'lookup' && col.lookupField) {
+      const related = editRowData?.[col.relationshipKey || col.field];
+      if (Array.isArray(related)) {
+        return related.map((item: any) => item?.[col.lookupField!]).filter((v: any) => v !== null && v !== undefined).join(', ');
+      }
+      return formatCellValue(related && typeof related === 'object' ? related[col.lookupField] : related);
+    }
+    return formatCellValue(formValues[col.field]);
+  };
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [pageSize, filteredRows.length]);
+
+  useEffect(() => {
+    if (!showModal) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowModal(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showModal]);
+
+  // Reset form values when modal opens
+  useEffect(() => {
+    if (showModal) {
+      setValidationError("");
+      setLookupFilters({});
+      const initialValues: Record<string, any> = {};
+      const unknownRelationships: string[] = [];
+      formColumns.forEach(col => {
+        if (modalMode === 'edit' && editRowData) {
+          // For lookup columns in edit mode, use the FK ID
+          if (col.columnType === 'lookup') {
+            if (col.type === 'list') {
+              // For list-type lookups (1:N or N:M), get array of IDs from related objects
+              const relatedArray = editRowData[col.relationshipKey || col.field];
+              if (Array.isArray(relatedArray)) {
+                initialValues[col.field] = relatedArray.map((item: any) => lookupOptionValue(col, item));
+              } else {
+                // Not carried by the row: unknown, not empty
+                initialValues[col.field] = [];
+                unknownRelationships.push(col.field);
+              }
+            } else {
+              // For single lookups (N:1), use the path as the field name
+              const fkField = col.path || col.field;
+              const fkIdField = `${fkField}_id`;
+              initialValues[col.field] = editRowData[fkIdField] ?? "";
+            }
+          } else {
+            const value = editRowData[col.field];
+            if (col.type === 'list') {
+              initialValues[col.field] = Array.isArray(value) ? value.join(', ') : (value ?? "");
+            } else {
+              initialValues[col.field] = value ?? "";
+            }
+          }
+        } else {
+          // For new records, initialize appropriately
+          if (col.columnType === 'lookup' && col.type === 'list') {
+            initialValues[col.field] = [];
+          } else if (col.columnType !== 'lookup' && (col.type === 'bool' || col.type === 'boolean')) {
+            // An unchecked required checkbox is a valid false value, not missing text.
+            initialValues[col.field] = typeof col.defaultValue === 'boolean'
+              ? col.defaultValue
+              : String(col.defaultValue).toLowerCase() === 'true';
+          } else if (col.columnType !== 'lookup' && col.defaultValue !== undefined && col.defaultValue !== null) {
+            // Preselect the model's default (e.g. booking_status = pending_payment)
+            initialValues[col.field] = String(col.defaultValue);
+          } else {
+            initialValues[col.field] = "";
+          }
+        }
+      });
+      setFormValues(initialValues);
+      setUnknownRelationshipFields(unknownRelationships);
+
+      // Prefill the association class attributes from the `<end>_links` payload
+      // returned by the detailed GET (falls back to empty attributes).
+      const initialLinkValues: Record<string, Record<string, Record<string, any>>> = {};
+      formColumns.forEach(col => {
+        if (!col.associationClass || col.columnType !== 'lookup' || col.type !== 'list') {
+          return;
+        }
+        const perTarget: Record<string, Record<string, any>> = {};
+        const relationshipKey = col.path || col.field;
+        const links = modalMode === 'edit' && editRowData
+          ? editRowData[`${relationshipKey}_links`]
+          : null;
+        if (Array.isArray(links)) {
+          links.forEach((link: any) => {
+            if (!link || typeof link !== 'object') {
+              return;
+            }
+            // `target` is the documented key; link rows expose the raw FK column
+            const targetId = String(link.target ?? link[`${relationshipKey}_id`] ?? "");
+            if (!targetId) {
+              return;
+            }
+            const attributes: Record<string, any> = {};
+            col.associationClass!.fields.forEach(linkField => {
+              attributes[linkField.name] = link[linkField.name] ?? "";
+            });
+            perTarget[targetId] = attributes;
+          });
+        }
+        initialLinkValues[col.field] = perTarget;
+      });
+      setLinkAttrValues(initialLinkValues);
+
+      // Fetch lookup options for lookup columns
+      const loadLookupOptions = async () => {
+        const options: Record<string, any[]> = {};
+
+        for (const col of formColumns) {
+          if (col.columnType === 'lookup' && col.entity) {
+            const endpoint = col.entity.toLowerCase();
+            try {
+              options[endpoint] = await fetchLookupOptions(col.entity);
+            } catch (err) {
+              console.error(`Error fetching ${endpoint} options:`, err);
+              options[endpoint] = [];
+            }
+          }
+        }
+        setLookupOptions(options);
+      };
+
+      loadLookupOptions();
+    }
+  }, [showModal, formColumns, modalMode, editRowData]);
+
+  const totalPages = resolvedOptions.showPagination
+    ? Math.max(1, Math.ceil(sortedAndFilteredRows.length / pageSize))
+    : 1;
+
+  const visibleRows = useMemo(() => {
+    if (!resolvedOptions.showPagination) {
+      return sortedAndFilteredRows;
+    }
+    const start = (currentPage - 1) * pageSize;
+    return sortedAndFilteredRows.slice(start, start + pageSize);
+  }, [currentPage, sortedAndFilteredRows, pageSize, resolvedOptions.showPagination]);
+
+  const containerStyle: CSSProperties = {
+    display: "flex",
+    flexDirection: "column",
+    gap: "16px",
+    backgroundColor: "#ffffff",
+    borderRadius: "8px",
+    boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
+    padding: "20px",
+    width: "100%",
+    maxWidth: "100%",
+    minWidth: 0,
+    alignSelf: "stretch",
+    boxSizing: "border-box",
+    overflow: "hidden",
+    ...styles,
+  };
+
+  // A requested font size is a minimum; retain larger widget defaults.
+  const minimumFontSize = (original: string): CSSProperties['fontSize'] => {
+    const requested = styles?.fontSize;
+    const pixels = typeof requested === "number" ? requested :
+      typeof requested === "string" && /^\d+(?:\.\d+)?px$/.test(requested.trim()) ? parseFloat(requested) : undefined;
+    return pixels === undefined ? requested ?? original : `${Math.max(parseFloat(original), pixels)}px`;
+  };
+
+  const tableStyle: CSSProperties = {
+    borderCollapse: "collapse",
+    fontFamily: "Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+    fontSize: minimumFontSize("14px"),
+    width: "100%",
+    tableLayout: "auto",
+  };
+
+  // Helper to get endpoint for entity
+  const getEndpoint = () => {
+    let endpoint = "";
+    if (dataBinding?.endpoint) {
+      endpoint = dataBinding.endpoint;
+    } else if (dataBinding?.entity) {
+      endpoint = `/${dataBinding.entity}/`;
+    }
+    if (!endpoint && id) {
+      endpoint = `/${id}/`;
+    }
+    return endpoint;
+  };
+
+  // The path segment(s) that address a row in the REST API. The binding names
+  // the key fields: the declared primary key (e.g. Room.number) or, for an
+  // association class, both foreign keys in the backend's route order.
+  const getRowId = (row: any) => {
+    const keyFields: string[] | undefined = dataBinding?.row_key_fields ?? dataBinding?.rowKeyFields;
+    if (row && Array.isArray(keyFields) && keyFields.length > 0) {
+      const parts = keyFields.map((field) => row[field]);
+      if (parts.every((part) => part !== undefined && part !== null)) {
+        return parts.join("/");
+      }
+    }
+    return row?.id ?? row?.ID ?? row?.Id ?? Object.values(row)[0];
+  };
+
+  const deleteRow = async (row: any) => {
+    const endpoint = getEndpoint();
+    const rowId = getRowId(row);
+    const url = endpoint.replace(/\/$/, "");
+    const backendBase = API_BASE_URL;
+    const fullUrl = url.startsWith("/") ? `${backendBase}${url}/${rowId}/` : `${url}/${rowId}/`;
+    try {
+      await axios.delete(fullUrl);
+      setRowActionError("");
+      notifyDataChanged();
+    } catch (err) {
+      console.error("Error deleting data:", err);
+      // Surface the backend's reason (e.g. a refused delete because a
+      // related entity still requires this one) instead of failing silently
+      const detail = axios.isAxiosError(err) ? err.response?.data?.detail : undefined;
+      setRowActionError(
+        typeof detail === "string" ? detail
+          : detail ? JSON.stringify(detail)
+          : "Could not delete this row."
+      );
+    }
+  };
+
+  // Create/update/delete buttons elsewhere on the page drive this table's own
+  // dialog and endpoint (re-registered each render so they see current state).
+  useEffect(() => registerTableActions(id, {
+    create: () => {
+      setModalMode('add');
+      setEditRowData(null);
+      setShowModal(true);
+    },
+    edit: (row: any) => {
+      setModalMode('edit');
+      setEditRowData(row);
+      setShowModal(true);
+    },
+    remove: deleteRow,
+  }));
+
+  return (
+    <div id={id} style={containerStyle} className={className ? `table-wrapper bsr-runtime ${className}` : "table-wrapper bsr-runtime"}>
+      {title && (
+        <h3 style={{ margin: 0, color: "#1e293b", fontSize: minimumFontSize("18px") }}>{title}</h3>
+      )}
+      {rowActionError && (
+        <div
+          role="alert"
+          style={{
+            margin: "8px 0",
+            padding: "8px 12px",
+            background: "#fee2e2",
+            color: "#991b1b",
+            border: "1px solid #fecaca",
+            borderRadius: "4px",
+            fontSize: "13px",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "12px",
+          }}
+        >
+          <span>{rowActionError}</span>
+          <button
+            type="button"
+            onClick={() => setRowActionError("")}
+            style={{ background: "none", border: "none", color: "#991b1b", cursor: "pointer", fontSize: "16px" }}
+            title="Dismiss"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {/* Action Buttons above table */}
+      {resolvedOptions.actionButtons && (
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "8px" }}>
+          <button
+            style={{
+              padding: '6px 14px',
+              background: 'linear-gradient(90deg, #2563eb 0%, #1e40af 100%)',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '4px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              fontSize: minimumFontSize('13px'),
+              boxShadow: '0 1px 4px rgba(37,99,235,0.10)',
+              letterSpacing: '0.01em',
+              transition: 'background 0.2s',
+              marginRight: '0',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+            type="button"
+            title={`Add ${dataBinding?.entity || 'Register'}`}
+            onClick={() => {
+              setModalMode('add');
+              setEditRowData(null);
+              setShowModal(true);
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="10" cy="10" r="8" fill="#2563eb"/>
+              <rect x="9" y="5.5" width="2" height="9" rx="1" fill="white"/>
+              <rect x="5.5" y="9" width="9" height="2" rx="1" fill="white"/>
+            </svg>
+            {`Add ${dataBinding?.entity || 'Register'}`}
+          </button>
+        </div>
+      )}
+
+      {/* Modal for Add/Edit Register */}
+      {showModal && (
+        createPortal(
+          <div
+            onClick={() => setShowModal(false)}
+            style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: "100vw",
+            height: "100vh",
+            background: "rgba(30,41,59,0.25)",
+            zIndex: 2147483647,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+          >
+            <div
+              className="bsr-modal"
+              onClick={e => e.stopPropagation()}
+              style={{
+              background: "#fff",
+              borderRadius: "14px",
+              boxShadow: "0 20px 50px rgba(15,23,42,0.25)",
+              padding: "24px",
+              minWidth: "320px",
+              maxWidth: "92vw",
+              width: "620px",
+              position: "relative",
+              maxHeight: "90vh",
+              display: "flex",
+              flexDirection: "column",
+            }}
+            >
+              <div style={{ marginBottom: "16px", paddingRight: "28px" }}>
+                <h4 style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: "#0f172a" }}>
+                  {modalMode === 'edit' ? `Edit ${dataBinding?.entity || 'Register'}` : `Add ${dataBinding?.entity || 'Register'}`}
+                </h4>
+                <div style={{ marginTop: "3px", fontSize: "13px", color: "#64748b" }}>
+                  Fields marked <span style={{ color: "#ef4444" }}>*</span> are required
+                </div>
+              </div>
+              {validationError && (
+                <div style={{
+                  padding: "12px",
+                  marginBottom: "16px",
+                  backgroundColor: "#fee2e2",
+                  border: "1px solid #fecaca",
+                  borderRadius: "6px",
+                  color: "#991b1b",
+                  fontSize: minimumFontSize("14px"),
+                }}>
+                  {validationError}
+                </div>
+              )}
+              <form
+                onSubmit={async e => {
+                  e.preventDefault();
+                  
+                  // Validate required fields
+                  const missingFields: string[] = [];
+                  formColumns.forEach(col => {
+                    if (col.readOnly) {
+                      return;
+                    }
+                    if (col.required) {
+                      if (col.columnType === 'lookup') {
+                        if (col.type === 'list') {
+                          const value = formValues[col.field];
+                          if (!value || (Array.isArray(value) && value.length === 0)) {
+                            missingFields.push(col.label);
+                          }
+                        } else {
+                          const value = formValues[col.field];
+                          if (value === undefined || value === null || value === "") {
+                            missingFields.push(col.label);
+                          }
+                        }
+                      } else {
+                        const value = formValues[col.field];
+                        if (value === undefined || value === null || value === "") {
+                          missingFields.push(col.label);
+                        }
+                      }
+                    }
+
+                    // Required association class attributes of every selected target
+                    if (col.columnType === 'lookup' && col.type === 'list' && col.associationClass) {
+                      const selected = Array.isArray(formValues[col.field]) ? formValues[col.field] : [];
+                      selected.forEach((targetId: string) => {
+                        col.associationClass!.fields.forEach(linkField => {
+                          if (!linkField.required || linkField.type === 'bool' || linkField.type === 'boolean') {
+                            return;
+                          }
+                          const value = getLinkAttrValue(col.field, String(targetId), linkField.name);
+                          if (value === undefined || value === null || value === "") {
+                            missingFields.push(`${col.label} - ${getLookupOptionLabel(col, String(targetId))} - ${linkField.name}`);
+                          }
+                        });
+                      });
+                    }
+                  });
+
+                  if (missingFields.length > 0) {
+                    setValidationError(`Please fill in the following required fields: ${missingFields.join(', ')}`);
+                    return;
+                  }
+                  
+                  setValidationError("");
+                  const endpoint = getEndpoint();
+                  const backendBase = API_BASE_URL;
+                  
+                  // Process form values based on column types
+                  const processedValues: Record<string, any> = {};
+                  formColumns.forEach(col => {
+                    if (col.readOnly) {
+                      // Display-only: the server owns this value
+                      return;
+                    }
+                    // For lookup columns, use the path as the API field name
+                    if (col.columnType === 'lookup' && col.path) {
+                      const selection = formValues[col.field];
+                      if (col.type === 'list' && unknownRelationshipFields.includes(col.field)
+                          && !(Array.isArray(selection) && selection.length > 0)) {
+                        // Never loaded and left untouched: omit it so the backend
+                        // keeps the current relationships instead of clearing them
+                        return;
+                      }
+                      if (col.type === 'list' && col.associationClass) {
+                        // For N:M lookups through an association class, send
+                        // [{ target: <id>, <association class attributes> }]
+                        const value = formValues[col.field];
+                        const selected: string[] = Array.isArray(value) ? value : [];
+                        processedValues[col.path] = selected
+                          .map(v => coerceLookupTarget(col, v))
+                          .filter((v): v is string | number => v !== null)
+                          .map(v => {
+                            const link: Record<string, any> = { target: v };
+                            col.associationClass!.fields.forEach(linkField => {
+                              link[linkField.name] = coerceLinkAttrValue(
+                                linkField.type,
+                                getLinkAttrValue(col.field, String(v), linkField.name)
+                              );
+                            });
+                            return link;
+                          });
+                      } else if (col.type === 'list') {
+                        // For list-type lookups (N:M or 1:N), send array of IDs
+                        const value = formValues[col.field];
+                        processedValues[col.path] = Array.isArray(value)
+                          ? value.map(v => coerceLookupTarget(col, v)).filter(v => v !== null)
+                          : [];
+                      } else {
+                        // For single lookups (N:1), send single FK ID using the field from form
+                        const value = formValues[col.field];
+                        processedValues[col.path] = coerceLookupTarget(col, value);
+                      }
+                    } else {
+                      const value = formValues[col.field];
+                      if (col.type === 'enum' && (value === undefined || value === null || value === '')) {
+                        // No literal chosen: leave the field out so the backend applies the
+                        // attribute's default (or reports it missing) instead of rejecting ""
+                        return;
+                      }
+                      if (col.nullable && col.type !== 'list' && col.type !== 'bool' && col.type !== 'boolean'
+                          && (value === undefined || value === null || value === '')) {
+                        // An optional field left empty has no value: null, not "" or 0
+                        processedValues[col.field] = null;
+                        return;
+                      }
+                      if (col.type === 'list') {
+                        // Convert comma-separated string to array
+                        processedValues[col.field] = typeof value === 'string' 
+                          ? value.split(',').map(item => item.trim()).filter(item => item !== '')
+                          : (Array.isArray(value) ? value : []);
+                      } else if (col.type === 'int') {
+                        // Convert to integer
+                        const intValue = parseInt(value, 10);
+                        processedValues[col.field] = isNaN(intValue) ? 0 : intValue;
+                      } else if (col.type === 'float') {
+                        // Convert to float
+                        const floatValue = parseFloat(value);
+                        processedValues[col.field] = isNaN(floatValue) ? 0 : floatValue;
+                      } else if (col.type === 'bool' || col.type === 'boolean') {
+                        // Convert to boolean
+                        processedValues[col.field] = Boolean(value);
+                      } else {
+                        // Keep as string (includes date, datetime, time, text)
+                        processedValues[col.field] = value;
+                      }
+                    }
+                  });
+                  
+                  if (modalMode === 'add') {
+                    const url = endpoint.startsWith("/") ? backendBase + endpoint : endpoint;
+                    try {
+                      await axios.post(url, processedValues);
+                      notifyDataChanged();
+                      setShowModal(false);
+                    } catch (err) {
+                      console.error("Error saving data:", err);
+                      if (axios.isAxiosError(err) && err.response) {
+                        console.error("Response data:", err.response.data);
+                        // Parse and display validation errors from backend (Pydantic/FastAPI)
+                        const detail = err.response.data?.detail;
+                        if (detail) {
+                          if (Array.isArray(detail)) {
+                            const errorMessages = detail.map((e: any) => {
+                              const field = e.loc ? e.loc[e.loc.length - 1] : 'field';
+                              return `${field}: ${e.msg}`;
+                            }).join('; ');
+                            setValidationError(errorMessages);
+                          } else if (typeof detail === 'string') {
+                            setValidationError(detail);
+                          } else {
+                            setValidationError(JSON.stringify(detail));
+                          }
+                        } else if (err.response.data?.message) {
+                          setValidationError(err.response.data.message);
+                        } else {
+                          setValidationError('Failed to save. Please check your input.');
+                        }
+                      } else {
+                        setValidationError('Network error. Please try again.');
+                      }
+                      return; // Keep modal open on error
+                    }
+                  } else if (modalMode === 'edit') {
+                    const rowId = getRowId(editRowData);
+                    const url = endpoint.replace(/\/$/, "");
+                    const fullUrl = url.startsWith("/") ? `${backendBase}${url}/${rowId}/` : `${url}/${rowId}/`;
+                    try {
+                      await axios.put(fullUrl, processedValues);
+                      notifyDataChanged();
+                      setShowModal(false);
+                    } catch (err) {
+                      console.error("Error updating data:", err);
+                      if (axios.isAxiosError(err) && err.response) {
+                        const detail = err.response.data?.detail;
+                        if (detail) {
+                          if (Array.isArray(detail)) {
+                            const errorMessages = detail.map((e: any) => {
+                              const field = e.loc ? e.loc[e.loc.length - 1] : 'field';
+                              return `${field}: ${e.msg}`;
+                            }).join('; ');
+                            setValidationError(errorMessages);
+                          } else if (typeof detail === 'string') {
+                            setValidationError(detail);
+                          } else {
+                            setValidationError(JSON.stringify(detail));
+                          }
+                        } else if (err.response.data?.message) {
+                          setValidationError(err.response.data.message);
+                        } else {
+                          setValidationError('Failed to update. Please check your input.');
+                        }
+                      } else {
+                        setValidationError('Network error. Please try again.');
+                      }
+                      return; // Keep modal open on error
+                    }
+                  }
+                }}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "12px",
+                  flex: "1 1 auto",
+                  minHeight: 0,
+                }}
+              >
+                <div style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                  gap: "14px 18px",
+                  alignItems: "start",
+                  overflowY: "auto",
+                  maxHeight: "62vh",
+                  padding: "2px 6px 8px 2px",
+                }}>
+                {formColumns.map((col, colIdx) => {
+                  const prevCol = formColumns[colIdx - 1];
+                  const isRelation = Boolean(col.columnType === 'lookup' && col.entity);
+                  const prevIsRelation = Boolean(prevCol && prevCol.columnType === 'lookup' && prevCol.entity);
+                  const sectionTitle = colIdx === 0
+                    ? (isRelation ? 'Relationships' : 'Details')
+                    : (isRelation && !prevIsRelation ? 'Relationships' : null);
+                  const fieldNode = (() => {
+                  if (col.readOnly) {
+                    return (
+                      <div key={col.field} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                        <label htmlFor={`modal-input-${col.field}`} style={{ fontWeight: 500, color: "#334155" }}>
+                          {col.label}
+                        </label>
+                        <input
+                          id={`modal-input-${col.field}`}
+                          type="text"
+                          value={readOnlyText(col) || "—"}
+                          readOnly
+                          aria-readonly="true"
+                          tabIndex={-1}
+                          style={{
+                            padding: "8px 12px",
+                            borderRadius: "6px",
+                            border: "1px solid #e2e8f0",
+                            fontSize: "15px",
+                            color: "#64748b",
+                            background: "#f1f5f9",
+                            cursor: "default",
+                          }}
+                        />
+                      </div>
+                    );
+                  }
+                  // For lookup columns, render a select dropdown
+                  if (col.columnType === 'lookup' && col.entity) {
+                    const endpoint = col.entity.toLowerCase();
+                    const options = lookupOptions[endpoint] || [];
+                    
+                    // For list-type lookups (1:N or N:M), use checkbox list
+                    if (col.type === 'list') {
+                      const selectedValues = formValues[col.field] || [];
+                      const filterText = (lookupFilters[col.field] || "").toLowerCase();
+                      const optionLabel = (option: any) => lookupOptionLabel(col, option);
+                      // Checked options stay visible even when the filter excludes
+                      // them, so their inline association panels never disappear.
+                      const visibleOptions = filterText
+                        ? options.filter((option: any) =>
+                            selectedValues.includes(lookupOptionValue(col, option)) ||
+                            optionLabel(option).toLowerCase().includes(filterText))
+                        : options;
+
+                      return (
+                        <div key={col.field} style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: "8px" }}>
+                          <label style={{ fontWeight: 500, color: "#334155" }}>
+                            {col.label}
+                            {col.required && <span style={{ color: "#ef4444", marginLeft: "4px" }}>*</span>}
+                            <span style={{ fontSize: minimumFontSize("11px"), color: "#64748b", marginLeft: "6px" }}>
+                              ({selectedValues.length} selected)
+                            </span>
+                          </label>
+                          {options.length > 6 && (
+                            <input
+                              type="search"
+                              value={lookupFilters[col.field] || ""}
+                              onChange={e => setLookupFilters(f => ({ ...f, [col.field]: e.target.value }))}
+                              placeholder={`Filter ${col.label.toLowerCase()}...`}
+                              style={{
+                                padding: "6px 10px",
+                                borderRadius: "6px",
+                                border: "1px solid #cbd5f5",
+                                fontSize: "13px",
+                                color: "#1e293b",
+                                background: "#ffffff",
+                              }}
+                            />
+                          )}
+                          <div style={{
+                            maxHeight: col.associationClass && col.associationClass.fields.length > 0 ? "320px" : "170px",
+                            overflowY: "auto",
+                            border: "1px solid #cbd5f5",
+                            borderRadius: "6px",
+                            padding: "8px",
+                            background: "#f8fafc",
+                          }}>
+                            {options.length === 0 ? (
+                              <div style={{ padding: "8px", color: "#64748b", fontSize: minimumFontSize("14px") }}>
+                                No options available
+                              </div>
+                            ) : visibleOptions.length === 0 ? (
+                              <div style={{ padding: "8px", color: "#64748b", fontSize: "14px" }}>
+                                No matches
+                              </div>
+                            ) : (
+                              visibleOptions.map((option: any) => {
+                                const optionValue = lookupOptionValue(col, option);
+                                const isChecked = selectedValues.includes(optionValue);
+                                const hasLinkFields = Boolean(col.associationClass && col.associationClass.fields.length > 0);
+                                const targetId = optionValue;
+                                return (
+                                  <React.Fragment key={optionValue}>
+                                  <div
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      gap: "8px",
+                                      padding: "6px 4px",
+                                      cursor: "pointer",
+                                      borderRadius: "4px",
+                                    }}
+                                    onMouseEnter={(e) => e.currentTarget.style.background = "#e0e7ff"}
+                                    onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
+                                    onClick={() => {
+                                      const newSelected = isChecked
+                                        ? selectedValues.filter((v: string) => v !== optionValue)
+                                        : [...selectedValues, optionValue];
+                                      setFormValues(fv => ({ ...fv, [col.field]: newSelected }));
+                                    }}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => {}} // Handled by parent div onClick
+                                      // The record this option stands for. Its label is a
+                                      // display attribute that need not be unique, so the
+                                      // key is what identifies the option to anything
+                                      // driving the form.
+                                      value={String(optionValue)}
+                                      data-option-id={String(optionValue)}
+                                      style={{
+                                        width: "16px",
+                                        height: "16px",
+                                        cursor: "pointer",
+                                      }}
+                                    />
+                                    <span style={{ fontSize: minimumFontSize("14px"), color: "#1e293b", fontWeight: isChecked && hasLinkFields ? 600 : 400 }}>
+                                      {optionLabel(option)}
+                                    </span>
+                                  </div>
+                                  {/* The association attributes unfold right under the
+                                      option they describe: this room, at this price. */}
+                                  {isChecked && hasLinkFields && (
+                                    <div style={{
+                                      margin: "0 4px 8px 26px",
+                                      padding: "10px 12px",
+                                      border: "1px solid #dbe3f0",
+                                      borderLeft: "3px solid #6366f1",
+                                      borderRadius: "8px",
+                                      background: "#ffffff",
+                                      display: "grid",
+                                      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                                      gap: "10px 14px",
+                                    }}>
+                                  {col.associationClass!.fields.map((linkField) => {
+                                    const linkInputId = `modal-input-${col.field}-${targetId}-${linkField.name}`;
+                                    const linkValue = getLinkAttrValue(col.field, String(targetId), linkField.name);
+                                    const linkLabel = (
+                                      <label htmlFor={linkInputId} style={{ fontWeight: 500, color: "#334155", fontSize: "13px" }}>
+                                        {humanize(linkField.name)}
+                                        {linkField.required && <span style={{ color: "#ef4444", marginLeft: "4px" }}>*</span>}
+                                      </label>
+                                    );
+
+                                    if (linkField.type === 'enum' && linkField.options && linkField.options.length > 0) {
+                                      return (
+                                        <div key={linkInputId} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                                          {linkLabel}
+                                          <select
+                                            id={linkInputId}
+                                            value={linkValue ?? ""}
+                                            onChange={e => setLinkAttrValue(col.field, String(targetId), linkField.name, e.target.value)}
+                                            style={{
+                                              padding: "6px 10px",
+                                              borderRadius: "6px",
+                                              border: "1px solid #cbd5f5",
+                                              fontSize: "14px",
+                                              color: "#1e293b",
+                                              background: "#ffffff",
+                                            }}
+                                          >
+                                            <option value="">-- Select {linkField.name} --</option>
+                                            {linkField.options.map((option: string) => (
+                                              <option key={option} value={option}>
+                                                {option}
+                                              </option>
+                                            ))}
+                                          </select>
+                                        </div>
+                                      );
+                                    }
+
+                                    if (linkField.type === 'bool' || linkField.type === 'boolean') {
+                                      return (
+                                        <div key={linkInputId} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                                          <input
+                                            id={linkInputId}
+                                            type="checkbox"
+                                            checked={Boolean(linkValue)}
+                                            onChange={e => setLinkAttrValue(col.field, String(targetId), linkField.name, e.target.checked)}
+                                            style={{
+                                              width: "16px",
+                                              height: "16px",
+                                              cursor: "pointer",
+                                            }}
+                                          />
+                                          {linkLabel}
+                                        </div>
+                                      );
+                                    }
+
+                                    return (
+                                      <div key={linkInputId} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                                        {linkLabel}
+                                        <input
+                                          id={linkInputId}
+                                          type={
+                                            linkField.type === 'int' || linkField.type === 'float' ? 'number' :
+                                            linkField.type === 'date' ? 'date' :
+                                            linkField.type === 'datetime' ? 'datetime-local' :
+                                            linkField.type === 'time' ? 'time' :
+                                            'text'
+                                          }
+                                          step={linkField.type === 'float' ? 'any' : undefined}
+                                          value={linkValue ?? ""}
+                                          onChange={e => setLinkAttrValue(col.field, String(targetId), linkField.name, e.target.value)}
+                                          style={{
+                                            padding: "6px 10px",
+                                            borderRadius: "6px",
+                                            border: "1px solid #cbd5f5",
+                                            fontSize: "14px",
+                                            color: "#1e293b",
+                                            background: "#ffffff",
+                                          }}
+                                        />
+                                      </div>
+                                    );
+                                  })}
+                                    </div>
+                                  )}
+                                  </React.Fragment>
+                                );
+                              })
+                            )}
+                          </div>
+                          {col.associationClass && col.associationClass.fields.length > 0 && selectedValues.length === 0 && (
+                            <span style={{ fontSize: "12px", color: "#94a3b8" }}>
+                              Tick an option above to fill in its {humanize(col.associationClass.entity).toLowerCase()} values.
+                            </span>
+                          )}
+                        </div>
+                      );
+                    }
+
+                    // For single lookups (N:1), use regular select
+                    return (
+                      <div key={col.field} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                        <label htmlFor={`modal-input-${col.field}`} style={{ fontWeight: 500, color: "#334155" }}>
+                          {col.label}
+                          {col.required && <span style={{ color: "#ef4444", marginLeft: "4px" }}>*</span>}
+                        </label>
+                        <select
+                          id={`modal-input-${col.field}`}
+                          value={formValues[col.field] ?? ""}
+                          onChange={e => setFormValues(fv => ({ ...fv, [col.field]: e.target.value }))}
+                          style={{
+                            padding: "8px 12px",
+                            borderRadius: "6px",
+                            border: "1px solid #cbd5f5",
+                            fontSize: minimumFontSize("15px"),
+                            color: "#1e293b",
+                            background: "#f8fafc",
+                          }}
+                        >
+                          <option value="">-- Select {col.label} --</option>
+                          {options.map((option: any) => (
+                            <option key={lookupOptionValue(col, option)} value={lookupOptionValue(col, option)}>
+                              {lookupOptionLabel(col, option)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    );
+                  }
+                  
+                  // For regular fields, render input
+                  // For enum fields, use dropdown
+                  if (col.type === 'enum' && col.options && col.options.length > 0) {
+                    return (
+                      <div key={col.field} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                        <label htmlFor={`modal-input-${col.field}`} style={{ fontWeight: 500, color: "#334155" }}>
+                          {col.label}
+                          {col.required && <span style={{ color: "#ef4444", marginLeft: "4px" }}>*</span>}
+                        </label>
+                        <select
+                          id={`modal-input-${col.field}`}
+                          value={formValues[col.field] ?? ""}
+                          onChange={e => setFormValues(fv => ({ ...fv, [col.field]: e.target.value }))}
+                          style={{
+                            padding: "8px 12px",
+                            borderRadius: "6px",
+                            border: "1px solid #cbd5f5",
+                            fontSize: minimumFontSize("15px"),
+                            color: "#1e293b",
+                            background: "#f8fafc",
+                          }}
+                        >
+                          <option value="">-- Select {col.label} --</option>
+                          {col.options.map((option: string) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    );
+                  }
+                  
+                  // For boolean fields, use checkbox
+                  if (col.type === 'bool' || col.type === 'boolean') {
+                    return (
+                      <div key={col.field} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <input
+                          id={`modal-input-${col.field}`}
+                          type="checkbox"
+                          checked={formValues[col.field] ?? false}
+                          onChange={e => setFormValues(fv => ({ ...fv, [col.field]: e.target.checked }))}
+                          style={{
+                            width: "18px",
+                            height: "18px",
+                            cursor: "pointer",
+                          }}
+                        />
+                        <label htmlFor={`modal-input-${col.field}`} style={{ fontWeight: 500, color: "#334155", cursor: "pointer" }}>
+                          {col.label}
+                          {col.required && <span style={{ color: "#ef4444", marginLeft: "4px" }}>*</span>}
+                        </label>
+                      </div>
+                    );
+                  }
+                  
+                  return (
+                    <div key={col.field} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                      <label htmlFor={`modal-input-${col.field}`} style={{ fontWeight: 500, color: "#334155" }}>
+                        {col.label}
+                        {col.required && <span style={{ color: "#ef4444", marginLeft: "4px" }}>*</span>}
+                        {col.type === 'list' && (
+                          <span style={{ fontSize: minimumFontSize("11px"), color: "#64748b", marginLeft: "6px" }}>(comma-separated)</span>
+                        )}
+                      </label>
+                      <input
+                        id={`modal-input-${col.field}`}
+                        type={
+                          col.type === 'int' || col.type === 'float' ? 'number' : 
+                          col.type === 'date' ? 'date' : 
+                          col.type === 'datetime' ? 'datetime-local' : 
+                          col.type === 'time' ? 'time' : 
+                          'text'
+                        }
+                        step={col.type === 'float' ? 'any' : undefined}
+                        value={formValues[col.field] ?? ""}
+                        onChange={e => setFormValues(fv => ({ ...fv, [col.field]: e.target.value }))}
+                        placeholder={col.type === 'list' ? 'item1, item2, item3' : ''}
+                        style={{
+                          padding: "8px 12px",
+                          borderRadius: "6px",
+                          border: "1px solid #cbd5f5",
+                          fontSize: minimumFontSize("15px"),
+                          color: "#1e293b",
+                          background: "#f8fafc",
+                        }}
+                      />
+                    </div>
+                  );
+                  })();
+
+                  return (
+                    <React.Fragment key={`section-${col.field}`}>
+                      {sectionTitle && (
+                        <div style={{
+                          gridColumn: "1 / -1",
+                          marginTop: colIdx === 0 ? 0 : "8px",
+                          paddingBottom: "4px",
+                          borderBottom: "1px solid #e2e8f0",
+                          fontSize: "11px",
+                          fontWeight: 700,
+                          letterSpacing: "0.08em",
+                          textTransform: "uppercase",
+                          color: "#64748b",
+                        }}>
+                          {sectionTitle}
+                        </div>
+                      )}
+                      {fieldNode}
+                    </React.Fragment>
+                  );
+                })}
+                </div>
+                <div style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  gap: "10px",
+                  marginTop: "16px",
+                  paddingTop: "14px",
+                  borderTop: "1px solid #e2e8f0",
+                }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowModal(false)}
+                    style={{
+                      padding: "9px 18px",
+                      borderRadius: "8px",
+                      border: "1px solid #cbd5e1",
+                      background: "#ffffff",
+                      color: "#475569",
+                      fontWeight: 600,
+                      fontSize: "14px",
+                      cursor: "pointer",
+                    }}
+                  >Cancel</button>
+                  <button
+                    type="submit"
+                    style={{
+                      padding: "9px 22px",
+                      borderRadius: "8px",
+                      border: "none",
+                      background: "#2563eb",
+                      color: "#fff",
+                      fontWeight: 700,
+                      fontSize: "14px",
+                      cursor: "pointer",
+                      boxShadow: "0 1px 2px rgba(37,99,235,0.4)",
+                    }}
+                  >{modalMode === 'edit' ? 'Save changes' : `Add ${dataBinding?.entity || ''}`}</button>
+                </div>
+              </form>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                style={{
+                  position: "absolute",
+                  top: "14px",
+                  right: "14px",
+                  width: "28px",
+                  height: "28px",
+                  lineHeight: "26px",
+                  textAlign: "center",
+                  borderRadius: "8px",
+                  background: "#f1f5f9",
+                  border: "none",
+                  fontSize: minimumFontSize("16px"),
+                  color: "#475569",
+                  cursor: "pointer",
+                }}
+                aria-label="Close"
+              >&times;</button>
+            </div>
+          </div>,
+          document.body
+        )
+      )}
+
+      {normalizedRows.length === 0 || columns.length === 0 ? (
+        <div
+          style={{
+            padding: "24px",
+            textAlign: "center",
+            color: "#64748b",
+            border: "1px dashed #cbd5f5",
+            borderRadius: "8px",
+            backgroundColor: "#f8fafc",
+          }}
+        >
+          {resolvedOptions.emptyText || `No data available for ${dataBinding?.entity || "this table"}.`}
+        </div>
+      ) : (
+        <div className="table-scroll">
+          <table style={tableStyle}>
+            {resolvedOptions.showHeader && (
+              <thead>
+                <tr style={{ backgroundColor: "#1e293b", color: "#ffffff" }}>
+                  {columns.map((column) => (
+                    <th
+                      key={`${id}-${column.field}`}
+                      style={{
+                        textAlign: "left",
+                        padding: "10px 12px",
+                        fontWeight: 600,
+                        letterSpacing: "0.01em",
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                        <span>{column.label}</span>
+                        <ColumnSort
+                          column={column}
+                          currentSort={sortConfig}
+                          onSortChange={handleSortChange}
+                        />
+                        <ColumnFilter
+                          column={column}
+                          onFilterChange={handleFilterChange}
+                          currentValue={columnFilters[column.field] || ""}
+                        />
+                      </div>
+                    </th>
+                  ))}
+                  {resolvedOptions.rowActions.length > 0 && <th style={{ padding: "10px 4px" }}></th>}
+                  {resolvedOptions.actionButtons && (
+                    <th style={{ textAlign: "center", padding: "10px 4px", fontWeight: 600, width: "40px", minWidth: "40px", maxWidth: "40px", overflow: "hidden" }}></th>
+                  )}
+                </tr>
+              </thead>
+            )}
+            <tbody>
+              {visibleRows.map((row, rowIndex) => {
+                const rowKey = getRowKey(row, rowKeyFields);
+                const isSelected = row === selectedRow || (rowKey !== undefined && rowKey === selectedRowKey);
+                
+                return (
+                <tr
+                  key={`${id}-row-${rowKey ?? rowIndex}`}
+                  aria-selected={isSelected}
+                  onClick={(event) => {
+                    setSelectedRow(id, row);
+                    console.log(`[TableComponent] Row selected in table ${id}:`, row);
+                    // A button in the row (edit, delete, a row action) does its own thing.
+                    if (resolvedOptions.rowLink && navigate && !(event.target as HTMLElement).closest("button")) {
+                      navigate(resolveRowLink(resolvedOptions.rowLink, row));
+                    }
+                  }}
+                  style={{
+                    backgroundColor: isSelected
+                      ? "#dbeafe"
+                      : resolvedOptions.stripedRows && rowIndex % 2 === 1
+                        ? "#f8fafc"
+                        : "#ffffff",
+                    borderBottom: "1px solid #e2e8f0",
+                    cursor: "pointer",
+                    transition: "background-color 0.2s",
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!isSelected) {
+                      e.currentTarget.style.backgroundColor = "#f1f5f9";
+                    }
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!isSelected) {
+                      e.currentTarget.style.backgroundColor = 
+                        resolvedOptions.stripedRows && rowIndex % 2 === 1
+                          ? "#f8fafc"
+                          : "#ffffff";
+                    }
+                  }}
+                >
+                  {columns.map((column) => {
+                    // For lookup columns, get nested value using the API relationship key
+                    let cellValue;
+                    if (column.columnType === 'lookup' && column.lookupField) {
+                      // Check if this is a list type (1:N or N:M relationship)
+                      if (column.type === 'list') {
+                        // Get the array of related objects using the field name
+                        const relatedArray = row[column.field];
+                        if (Array.isArray(relatedArray) && column.lookupField) {
+                          // Extract the field values from each object and join them
+                          cellValue = relatedArray
+                            .map(item => item[column.lookupField!])
+                            .filter(val => val !== null && val !== undefined)
+                            .join(', ');
+                        } else {
+                          cellValue = '';
+                        }
+                      } else {
+                        // Single value lookup (N:1 relationship)
+                        // Try the relationship key first (e.g., customer.name)
+                        if (column.relationshipKey) {
+                          const nestedPath = `${column.relationshipKey}.${column.lookupField}`;
+                          cellValue = getNestedValue(row, nestedPath);
+                        }
+                        // Fallback to direct path (e.g., customer.name)
+                        if (!cellValue) {
+                          const nestedPath = `${column.field}.${column.lookupField}`;
+                          cellValue = getNestedValue(row, nestedPath);
+                        }
+                      }
+                    } else {
+                      cellValue = row[column.field];
+                    }
+                    
+                    return (
+                      <td
+                        key={`${id}-row-${rowIndex}-cell-${column.field}`}
+                        style={{
+                          padding: "10px 12px",
+                          color: "#1f2937",
+                          whiteSpace: "nowrap",
+                          textOverflow: "ellipsis",
+                          overflow: "hidden",
+                          maxWidth: "200px",
+                        }}
+                        title={formatCellValue(cellValue)}
+                      >
+                        {formatCellValue(cellValue)}
+                      </td>
+                    );
+                  })}
+                  {resolvedOptions.rowActions.length > 0 && (
+                    <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>
+                      {resolvedOptions.rowActions.map((action: { label: string; onClick: (row: any) => void }) => (
+                        <button
+                          key={action.label}
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            action.onClick(row);
+                          }}
+                        >
+                          {action.label}
+                        </button>
+                      ))}
+                    </td>
+                  )}
+                  {resolvedOptions.actionButtons && (
+                    <td style={{ textAlign: "center", padding: "10px 2px", width: "40px", minWidth: "40px", maxWidth: "40px", overflow: "hidden" }}>
+                      <div style={{ display: "flex", flexDirection: "row", justifyContent: "center", alignItems: "center", gap: "2px", width: "100%" }}>
+                        <button
+                          style={{
+                            background: "none",
+                            border: "none",
+                            padding: "2px",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                          }}
+                          type="button"
+                          title="Edit"
+                          onClick={() => {
+                            setModalMode('edit');
+                            setEditRowData(row);
+                            setShowModal(true);
+                          }}
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f59e42" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+                        </button>
+                        <button
+                          style={{
+                            background: "none",
+                            border: "none",
+                            padding: "2px",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                          }}
+                          type="button"
+                          title="Remove"
+                          onClick={() => {
+                            // Same confirmation as CrudButton: a delete cannot be undone
+                            if (window.confirm(`Delete this ${dataBinding?.entity || "row"}? This cannot be undone.`)) {
+                              deleteRow(row);
+                            }
+                          }}
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m5 0V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                        </button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {resolvedOptions.showPagination && filteredRows.length > 0 && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "12px",
+            fontSize: minimumFontSize("13px"),
+            color: "#475569",
+          }}
+        >
+          <span>
+            Showing {visibleRows.length} of {sortedAndFilteredRows.length} rows
+            {Object.keys(columnFilters).length > 0 && (
+              <span style={{ color: "#2563eb", marginLeft: "4px" }}>
+                (filtered from {normalizedRows.length})
+              </span>
+            )}
+          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <button
+              type="button"
+              onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+              disabled={currentPage === 1}
+              style={{
+                padding: "6px 12px",
+                borderRadius: "6px",
+                border: "1px solid #cbd5f5",
+                backgroundColor: currentPage === 1 ? "#e2e8f0" : "#ffffff",
+                cursor: currentPage === 1 ? "not-allowed" : "pointer",
+              }}
+            >
+              Prev
+            </button>
+            <span>
+              Page {currentPage} of {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setCurrentPage((prev) => Math.min(totalPages, prev + 1))
+              }
+              disabled={currentPage === totalPages}
+              style={{
+                padding: "6px 12px",
+                borderRadius: "6px",
+                border: "1px solid #cbd5f5",
+                backgroundColor:
+                  currentPage === totalPages ? "#e2e8f0" : "#ffffff",
+                cursor:
+                  currentPage === totalPages ? "not-allowed" : "pointer",
+              }}
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,21 @@
+{
+  "about": "Photos chosen by hand for species of the list, shown before the photos of the records. Each needs an open licence, the author and a link to its source page. credit = \"author, source, licence URL\".",
+  "photos": {
+    "Neogale vison": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/Young_Mink_on_Seedskadee_NWR_%2818689553811%29.jpg/960px-Young_Mink_on_Seedskadee_NWR_%2818689553811%29.jpg",
+        "title": "Young American mink",
+        "credit": "U.S. Fish and Wildlife Service, Wikimedia Commons, https://creativecommons.org/publicdomain/mark/1.0/",
+        "link": "https://commons.wikimedia.org/wiki/File:Young_Mink_on_Seedskadee_NWR_(18689553811).jpg"
+      }
+    ],
+    "Procyon lotor": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Raccoon_%28Procyon_lotor%29_2.jpg/960px-Raccoon_%28Procyon_lotor%29_2.jpg",
+        "title": "Raccoon (Procyon lotor)",
+        "credit": "Darkone, Wikimedia Commons, https://creativecommons.org/licenses/by-sa/2.5/",
+        "link": "https://commons.wikimedia.org/wiki/File:Raccoon_(Procyon_lotor)_2.jpg"
+      }
+    ]
+  }
+}

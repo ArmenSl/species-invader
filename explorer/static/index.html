@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="appbar.js?v=12041316"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explorer · Species Invader</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,500;1,400;1,500&family=Public+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="squares.js?v=12041316"></script>
+<style>
+  :root {
+    /* the palette of the Species Invader app: lichen ground, white sheets, moss for records,
+       rowan red for threatened, amber for invasive */
+    --ink: #14211d; --muted: #55635d; --line: #c9d3cb; --paper: #e8ede7; --card: #ffffff;
+    --accent: #2f6b4f; --accent-soft: #dbe8df; --warn: #b3261e; --warn-soft: #f6dedb;
+    --amber: #a86a12; --amber-soft: #f5e6cc; --water: #1f78c8;
+    --font: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --species: "Newsreader", Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: var(--font); color: var(--ink); background: var(--paper); display: flex; flex-direction: column; font-size: 14px; }
+  main { flex: 1; min-height: 0; display: flex; }
+  aside { width: 400px; min-width: 300px; flex: none; height: 100%; overflow-y: auto; background: var(--card);
+          padding: 16px 20px 28px; container-type: inline-size; }   /* figures scale with the sidebar (cqw) */
+  #resizer { flex: none; width: 7px; cursor: col-resize; background: var(--card); border-left: 1px solid var(--line);
+          border-right: 1px solid var(--line); touch-action: none; position: relative; }
+  #resizer::after { content: ""; position: absolute; left: 2px; top: 50%; width: 1px; height: 28px; margin-top: -14px;
+          border-left: 1px solid var(--muted); border-right: 1px solid var(--muted); opacity: .5; }
+  #resizer:hover, #resizer.dragging, #resizer:focus-visible { background: var(--accent-soft); }
+  #resizer:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  body.resizing { cursor: col-resize; user-select: none; }
+  body.resizing #map { pointer-events: none; }
+  #map { flex: 1; min-width: 0; height: 100%; background: #e8ece8; }
+  fieldset.filters { border: 1px solid var(--line); border-radius: 4px; padding: 4px 12px 12px; margin: 14px 0 0; }
+  fieldset.filters legend { font-size: 12px; font-weight: 600; color: var(--ink); padding: 0 4px; }
+  /* the filters stay folded behind one button until asked for */
+  .filters-toggle { all: unset; box-sizing: border-box; width: 100%; margin-top: 12px; padding: 8px 12px; cursor: pointer;
+          display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 4px;
+          font-weight: 600; font-size: 13px; background: #fff; }
+  .filters-toggle:hover { background: var(--accent-soft); }
+  .filters-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .filters-toggle[aria-expanded="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; background: var(--accent-soft); }
+  .filters-toggle .active { font-weight: 500; font-size: 11px; padding: 1px 8px; border-radius: 999px;
+          background: var(--accent); color: #fff; }
+  .filters-toggle .active:empty { display: none; }
+  .filters-toggle .chevron { margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--muted);
+          border-bottom: 2px solid var(--muted); transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+  .filters-toggle[aria-expanded="true"] .chevron { transform: translateY(2px) rotate(-135deg); }
+  .filters-panel { border: 1px solid var(--line); border-top: 0; border-radius: 0 0 4px 4px; padding: 2px 12px 12px; }
+  .filters-panel fieldset.filters { border: 0; padding: 0; margin: 0; }
+  #geo { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--line); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .common { font-weight: 600; font-size: 15px; }
+  .common + .name { font-size: 15px; color: var(--muted); }
+  h1.common-title { font-size: 22px; margin: 0; }
+  /* the species' figures for the chosen years, and the datasets behind a small button */
+  .d-stats { position: relative; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 12px 0 4px; }
+  .d-stats .stat { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--accent);
+          border-radius: 4px; padding: 8px 12px; min-width: 0; }
+  .d-stats .stat b { display: block; font-size: min(22px, 6.5cqw); line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .d-stats .stat span { font-size: 12px; color: var(--muted); }
+  .pop-wrap { margin-left: auto; align-self: center; }   /* the popup is placed against the whole row (.d-stats) */
+  .chip-btn { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+          padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 600;
+          background: #fff; white-space: nowrap; }
+  .chip-btn:hover, .chip-btn[aria-expanded="true"] { background: var(--accent-soft); }
+  .chip-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .chip-btn .chevron { width: 6px; height: 6px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+          transform: translateY(-2px) rotate(45deg); }
+  .chip-btn[aria-expanded="true"] .chevron { transform: translateY(1px) rotate(-135deg); }
+  .popover { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 20;
+          max-height: 320px; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+          box-shadow: 0 8px 24px rgba(20, 33, 29, 0.18); padding: 10px 14px 12px; }
+  .popover-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .popover-head h3 { margin: 0; font-size: 13px; }
+  .popover .close { all: unset; cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 4px; color: var(--muted); }
+  .popover .close:hover { background: var(--paper); color: var(--ink); }
+  .popover .close:focus-visible { outline: 2px solid var(--ink); }
+  .cell-popup .cn { font-weight: 600; font-size: 13px; }
+  .cell-popup .cn + .n { margin-left: 4px; font-size: 13px; color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { .filters-toggle .chevron { transition: none; } }
+  .group-title { font-size: 12px; font-weight: 600; color: var(--ink); margin: 10px 0 4px; }
+  .group-title + .row label, .years label { margin-top: 0; }
+  h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 14px; color: var(--ink); margin: 22px 0 8px; font-weight: 600; }
+  h1.name { font-size: 24px; margin-bottom: 2px; }
+  p.lede { margin: 0; color: var(--muted); line-height: 1.45; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  select, input[type=number], input[type=search] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px;
+       font: inherit; color: inherit; background: #fff; }
+  select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .row { display: flex; gap: 10px; } .row > div { flex: 1; }
+  .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+  .kpi { min-width: 0; background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 4px; padding: 10px min(12px, 3cqw); }
+  .kpi b { display: block; font-size: min(19px, 5.2cqw); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .kpi span { font-size: 12px; color: var(--muted); }
+  svg.chart { width: 100%; height: 150px; display: block; overflow: visible; }
+  svg.chart rect.bar { fill: var(--accent); } svg.chart rect.bar:hover { fill: var(--ink); }
+  svg.chart line.grid { stroke: var(--line); stroke-width: 1; }
+  svg.chart line.base { stroke: var(--muted); stroke-width: 1; }
+  svg.chart text { font: 10px var(--font); fill: var(--muted); font-variant-numeric: tabular-nums; }
+  svg.chart text.value { fill: var(--ink); }
+  .chart-note { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  ul.species { list-style: none; margin: 0; padding: 0; }
+  ul.species li button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 9px 10px;
+       border-radius: 4px; cursor: pointer; }
+  ul.species li button:hover { background: var(--accent-soft); }
+  .name { font-family: var(--species); font-style: italic; font-weight: 500; font-size: 17px; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 2px; display: flex; justify-content: space-between; gap: 8px; }
+  .tags { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--accent-soft); color: #1f4a36; }
+  .tag.RedList { background: var(--warn-soft); color: #8a1d17; }
+  .tag.Invasive { background: var(--amber-soft); color: #6f450b; }
+  .back { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; margin-bottom: 12px; display: inline-block; }
+  .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+  .photos img { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; background: var(--paper); }
+  /* min-width: 0 lets the one-line credit be cut with an ellipsis instead of widening the column past the sidebar */
+  .photos .photo { display: block; min-width: 0; color: inherit; text-decoration: none; }
+  .photos .photo small { display: block; font-size: 11px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.45; margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .note a { color: var(--accent); }
+  .empty { color: var(--muted); padding: 8px 0; }
+  .cell-popup { font-family: var(--font); font-size: 13px; min-width: 240px; }
+  .cell-popup h3 { margin: 0 0 2px; font-size: 14px; }
+  .cell-popup p { margin: 0 0 8px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .cell-popup ul { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
+  .cell-popup li button { all: unset; cursor: pointer; display: flex; justify-content: space-between; gap: 10px;
+       width: 100%; box-sizing: border-box; padding: 4px 0; border-top: 1px solid var(--line); }
+  .cell-popup li button:hover .n { text-decoration: underline; }
+  .cell-popup .n { font-family: var(--species); font-style: italic; font-size: 14px; } .cell-popup .c { color: var(--muted); white-space: nowrap; }
+  .cell-popup .flag { font-style: normal; font-size: 10px; padding: 1px 5px; border-radius: 999px;
+       background: var(--warn-soft); color: #8a1d17; margin-left: 4px; }
+  .cell-popup .flag.invasive { background: var(--amber-soft); color: #6f450b; }
+  .link { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; margin-top: 10px; display: inline-block; }
+  .link:hover, .back:hover { text-decoration: underline; }
+  .source { border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; margin-bottom: 8px; }
+  .source h3 { margin: 0 0 2px; font-size: 14px; }
+  .source .meta { display: block; }
+  .source a { color: var(--accent); margin-right: 10px; font-size: 12px; }
+  .source b.count { display: block; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  ol.chain { margin: 0; padding-left: 18px; line-height: 1.5; } ol.chain li { margin-bottom: 4px; }
+  table.plain { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.plain td, table.plain th { text-align: left; padding: 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.plain td.num, table.plain th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
+  table.plain th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; background: var(--paper); padding: 1px 5px; border-radius: 4px; }
+  label.check { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink); margin: 10px 0 0; cursor: pointer; }
+  label.check input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; flex: none; }
+  /* the layers box on the map, top right: a legend whose rows switch the layers on and off */
+  fieldset.map-layers { margin: 0; padding: 8px 12px 10px; min-width: 150px; display: flex; flex-direction: column; gap: 6px;
+          background: var(--card); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 2px 10px rgba(20, 33, 29, 0.15);
+          font-family: var(--font); color: var(--ink); }
+  fieldset.map-layers legend { float: left; width: 100%; font-size: 11px; font-weight: 600; text-transform: uppercase;
+          letter-spacing: .04em; color: var(--muted); padding: 0; margin-bottom: 2px; }
+  fieldset.map-layers label.check { margin: 0; padding: 2px 4px; border-radius: 4px; font-size: 13px; }
+  fieldset.map-layers label.check:hover { background: var(--accent-soft); }
+  fieldset.map-layers .swatch { width: 18px; }
+  input.unknown { border-color: var(--warn); }
+  /* the key of the squares, under the layers box */
+  .sq-key { margin: 0; padding: 8px 12px 10px; min-width: 150px; background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+            box-shadow: 0 2px 10px rgba(20, 33, 29, 0.15); font-family: var(--font); color: var(--ink); font-size: 12.5px; }
+  .sq-key .title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+  .sq-legend { display: grid; gap: 3px; }
+  .sq-row { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+  .sq-row i { flex: none; width: 16px; height: 12px; border: 1px solid; border-radius: 1px; }
+  #geo-hint { display: block; margin-top: 6px; }
+  .swatch { display: inline-block; width: 14px; height: 0; border-top: 2px solid #7a7a7a; flex: none; }
+  .swatch.communes { border-top-style: dashed; } .swatch.rivers { border-color: var(--water); }
+  .swatch.natura { height: 10px; border: 1px dashed #6b3f17; background: rgba(139, 90, 43, .2); }
+  [hidden] { display: none !important; }
+  @media (max-width: 820px) {
+    main { flex-direction: column; }
+    aside { width: 100% !important; min-width: 0; height: 55%; border-bottom: 1px solid var(--line); }
+    #resizer { display: none; } #map { height: 45%; flex: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+<aside>
+  <div id="overview">
+    <label for="q" style="margin-top:0">Search a species</label>
+    <input id="q" type="search" placeholder="Common or scientific name, e.g. raccoon" autocomplete="off">
+    <span id="q-hint" class="meta" hidden>Searching in all records; the status filter is paused.</span>
+
+    <button id="filters-toggle" class="filters-toggle" type="button" aria-expanded="false" aria-controls="filters-panel">
+      <span>Filters</span><span class="active" id="filters-active"></span><span class="chevron" aria-hidden="true"></span>
+    </button>
+    <div id="filters-panel" class="filters-panel" hidden>
+    <fieldset class="filters">
+      <legend class="sr-only">Filters</legend>
+      <label for="status" class="group-title">Status</label>
+      <select id="status"></select>
+      <label for="kingdom" class="group-title">Kingdom</label>
+      <select id="kingdom"><option value="">All kingdoms</option></select>
+      <div class="group-title" id="years-title">Years</div>
+      <div class="row years" role="group" aria-labelledby="years-title">
+        <div><label for="from">From</label><input id="from" type="number" inputmode="numeric" placeholder="any"></div>
+        <div><label for="to">To</label><input id="to" type="number" inputmode="numeric" placeholder="any"></div>
+      </div>
+    </fieldset>
+
+    <div id="geo" hidden>
+      <div class="group-title">Place</div>
+      <div class="row">
+        <div><label for="commune">Commune</label>
+          <input id="commune" type="search" list="commune-list" placeholder="All communes" autocomplete="off"
+                 title="Type a name and pick a commune: only records made inside it are kept">
+          <datalist id="commune-list"></datalist></div>
+        <div><label for="river">River</label>
+          <input id="river" type="search" list="river-list" placeholder="All rivers" autocomplete="off"
+                 title="Type a name and pick a river or stream: only records made close to it are kept">
+          <datalist id="river-list"></datalist></div>
+      </div>
+      <span id="geo-hint" class="meta" hidden></span>
+      <label for="site">Protected area</label>
+      <select id="site" title="Natura 2000: the European network of protected sites (Habitats and Birds directives)">
+        <option value="">Anywhere</option>
+        <option value="any">Inside a Natura 2000 site</option>
+      </select>
+      <label class="check" id="near-label"><input id="near" type="checkbox"><span id="near-text">Near a watercourse</span></label>
+    </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><b id="k-records">–</b><span>records</span></div>
+      <div class="kpi"><b id="k-taxa">–</b><span>species and other taxa</span></div>
+      <div class="kpi"><b id="k-places">–</b><span>places</span></div>
+    </div>
+
+    <h2 id="chart-title">Records per year</h2>
+    <svg id="chart" class="chart" role="img" aria-label="Records per year"></svg>
+    <div class="chart-note" id="chart-note"></div>
+
+    <h2>Most recorded</h2>
+    <ul class="species" id="species"></ul>
+
+    <p class="note">Sources, licences and photo credits: <a id="about-link" href="about.html">About</a>.</p>
+  </div>
+
+  <div id="detail" hidden>
+    <button class="back" id="back">← All species</button>
+    <h1 id="d-common" class="common-title" hidden></h1>
+    <div id="d-name" class="name" style="font-size:20px"></div>
+    <p class="lede" id="d-meta"></p>
+    <div class="d-stats">
+      <div class="stat"><b id="d-records">–</b><span>records</span></div>
+      <div class="stat"><b id="d-places">–</b><span>places</span></div>
+      <div class="pop-wrap">
+        <button id="d-datasets-btn" class="chip-btn" type="button" aria-expanded="false" aria-controls="d-datasets-pop"
+                aria-haspopup="dialog"><span id="d-datasets-count">Datasets</span><span class="chevron" aria-hidden="true"></span></button>
+        <div id="d-datasets-pop" class="popover" role="dialog" aria-labelledby="d-datasets-title" hidden>
+          <div class="popover-head"><h3 id="d-datasets-title">Recorded in these datasets</h3>
+            <button id="d-datasets-close" class="close" type="button" aria-label="Close">×</button></div>
+          <table class="plain"><thead><tr><th>Dataset</th><th class="num">Records</th></tr></thead><tbody id="d-datasets"></tbody></table>
+        </div>
+      </div>
+    </div>
+    <div class="tags" id="d-tags"></div>
+    <fieldset class="filters">
+      <legend>Years</legend>
+      <div class="row years">
+        <div><label for="d-from">From</label><input id="d-from" type="number" inputmode="numeric" placeholder="any"></div>
+        <div><label for="d-to">To</label><input id="d-to" type="number" inputmode="numeric" placeholder="any"></div>
+      </div>
+    </fieldset>
+    <h2 id="d-chart-title">Records per year</h2>
+    <svg id="d-chart" class="chart" role="img" aria-label="Records per year for this species"></svg>
+    <div class="chart-note" id="d-chart-note"></div>
+    <h2 id="d-photos-title">Photos</h2>
+    <div class="photos" id="d-photos"></div>
+  </div>
+
+</aside>
+<div id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize the sidebar" tabindex="0"></div>
+<div id="map" aria-label="Map of records"></div>
+<!-- the map's layers box (top right), moved into a Leaflet control when the database has geography -->
+<fieldset class="layers map-layers" id="map-layers" hidden>
+  <legend>Show on the map</legend>
+  <label class="check"><input id="show-communes" type="checkbox"><span class="swatch communes"></span>Communes</label>
+  <label class="check"><input id="show-rivers" type="checkbox"><span class="swatch rivers"></span>Rivers</label>
+  <label class="check"><input id="show-natura" type="checkbox"><span class="swatch natura"></span>Protected area</label>
+</fieldset>
+</main>
+
+<script>
+const API = "/explorer/api";
+const fmt = n => Number(n).toLocaleString("en-GB");
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  children.forEach(child => node.append(child));
+  return node;
+};
+const SCHEME_NAMES = { RedList: "Red List", LegalProtection: "Legal protection", BirdDirective: "EU Bird Directive",
+  ActionPlan: "National nature protection plan", Invasive: "Invasive alien species", Other: "Other" };
+
+const map = L.map("map", { preferCanvas: true }).setView([49.78, 6.13], 10);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+// communes, rivers and protected sites are drawn under the squares, and never catch the clicks meant for them
+map.createPane("geo").style.zIndex = 350;
+const geoRenderer = L.svg({ pane: "geo" });
+const outline = L.layerGroup().addTo(map);
+const layer = L.layerGroup().addTo(map);
+let catalogue = null, request = 0;
+let geo = { available: false };                 // what /geo lists: communes, rivers, sites
+const picked = { commune: null, river: null };  // the entries chosen in the two search fields
+
+function query() {
+  const params = new URLSearchParams();
+  const searching = Boolean($("q").value.trim());
+  $("status").disabled = searching;            // a search looks in all records, whatever their status
+  $("q-hint").hidden = !searching;
+  if ($("status").value && !searching) params.set("status", $("status").value);
+  if ($("kingdom").value) params.set("kingdom", $("kingdom").value);
+  if ($("from").value) params.set("year_from", $("from").value);
+  if ($("to").value) params.set("year_to", $("to").value);
+  if ($("q").value.trim()) params.set("q", $("q").value.trim());
+  if (geo.available) {
+    if (picked.commune) params.set("commune", picked.commune.key);
+    if (picked.river) params.set("river", picked.river.key);
+    if ($("site").value) params.set("site", $("site").value);
+    if ($("near").checked) params.set("near_water", geo.near_water_m);
+  }
+  return params;
+}
+const get = async (path, params) => {
+  const response = await fetch(`${API}${path}${params && [...params].length ? "?" + params : ""}`);
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
+  return response.json();
+};
+
+// The years a chart shows: the selected interval, or 1950 to the last year with records when a bound is empty.
+function yearRange(fromInput, toInput) {
+  const clamp = y => Math.min(catalogue.year_max, Math.max(catalogue.year_min, y));
+  const from = fromInput.value ? clamp(Number(fromInput.value)) : Math.max(1950, catalogue.year_min);
+  const to = toInput.value ? clamp(Number(toInput.value)) : catalogue.year_max;
+  return [Math.min(from, to), Math.max(from, to)];
+}
+
+// a "nice" axis step (1, 2 or 5 times a power of ten) giving at most `ticks` intervals up to `max`
+function niceStep(max, ticks = 4) {
+  const raw = max / ticks, power = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 5, 10].map(m => m * power).find(s => s >= raw);
+}
+const shortFmt = n => n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${+(n / 1e3).toFixed(1)}k` : fmt(n);
+const svgEl = (tag, attrs = {}, text) => {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+// Records per year over [first, last], with a y axis; drawn in the svg's own pixels so the text is not stretched.
+// The arguments are kept on the svg so the chart can be redrawn when the sidebar is resized.
+function drawChart(svg, years, [first, last], titleId, noteId, withTotal = true) {
+  svg._chart = [years, [first, last], titleId, noteId, withTotal];
+  const byYear = new Map(years.map(y => [y.year, y.records]));
+  const values = []; for (let y = first; y <= last; y++) values.push([y, byYear.get(y) || 0]);
+  const peak = values.reduce((a, b) => (b[1] > a[1] ? b : a), [first, 0]);
+  const total = values.reduce((sum, v) => sum + v[1], 0);
+  $(titleId).textContent = first === last ? `Records in ${first}` : `Records per year, ${first}–${last}`;
+  $(noteId).textContent = !peak[1] ? "No records in these years."
+    : withTotal ? `${fmt(total)} records in these years · peak ${peak[0]}: ${fmt(peak[1])}`
+    : `Peak ${peak[0]}: ${fmt(peak[1])} records`;
+
+  const width = Math.max(200, svg.clientWidth || 360), height = svg.clientHeight || 150;
+  const step = peak[1] ? niceStep(peak[1]) : 1, top = Math.max(step, Math.ceil(peak[1] / step) * step);
+  const ticks = []; for (let t = 0; t <= top; t += step) ticks.push(t);
+  const left = 8 + 6 * Math.max(...ticks.map(t => shortFmt(t).length)), right = 4, bottom = 16;
+  const barWidth = (width - left - right) / values.length;
+  const showValues = barWidth >= 26;                       // a number above each bar when there is room for it
+  const topPad = showValues ? 14 : 6, plot = height - bottom - topPad;
+  const y = n => topPad + plot - (n / top) * plot;
+
+  const nodes = [];
+  ticks.forEach(t => {
+    nodes.push(svgEl("line", { class: t ? "grid" : "base", x1: left, x2: width - right, y1: y(t), y2: y(t) }));
+    nodes.push(svgEl("text", { x: left - 5, y: y(t) + 3, "text-anchor": "end" }, shortFmt(t)));
+  });
+  values.forEach(([year, n], i) => {
+    const h = n ? Math.max(1.5, plot - (y(n) - topPad)) : 0, x = left + i * barWidth;
+    const bar = svgEl("rect", { class: "bar", x: (x + Math.min(1, barWidth * 0.15)).toFixed(2),
+      width: Math.max(barWidth - 2 * Math.min(1, barWidth * 0.15), 0.8).toFixed(2),
+      y: (topPad + plot - h).toFixed(2), height: h.toFixed(2) });
+    bar.append(svgEl("title", {}, `${year}: ${fmt(n)} records`));
+    nodes.push(bar);
+    if (showValues && n) nodes.push(svgEl("text", { class: "value", x: x + barWidth / 2, y: topPad + plot - h - 3,
+      "text-anchor": "middle" }, shortFmt(n)));
+  });
+  // year labels: the first and last year, and round years in between when there is room
+  const labelEvery = [1, 2, 5, 10, 20, 25, 50, 100].find(k => k * barWidth >= 34) || 100;
+  values.forEach(([year], i) => {
+    const edge = i === 0 || i === values.length - 1;
+    const room = Math.min(i, values.length - 1 - i) * barWidth >= 46;   // keeps clear of the edge labels
+    if (edge || (year % labelEvery === 0 && room)) {
+      const anchor = values.length === 1 ? "middle" : i === 0 ? "start" : i === values.length - 1 ? "end" : "middle";
+      const x = values.length === 1 ? left + barWidth / 2 : i === 0 ? left : i === values.length - 1 ? width - right : left + (i + 0.5) * barWidth;
+      nodes.push(svgEl("text", { x, y: height - 3, "text-anchor": anchor }, year));
+    }
+  });
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("aria-label", `${$(titleId).textContent}. ${$(noteId).textContent}`);
+  svg.replaceChildren(...nodes);
+}
+const redrawCharts = () => document.querySelectorAll("svg.chart").forEach(svg => {
+  if (svg._chart && svg.clientWidth) drawChart(svg, ...svg._chart);
+});
+
+// The map is a grid of 2 km squares (CELL degrees, as /grid groups them), coloured by records: classes that each
+// hold about as many squares, light to dark (squares.js), with their key under the layers box
+const CELL = 0.02;
+const squareOf = (lat, lon) => [[lat - CELL / 2, lon - CELL / 2], [lat + CELL / 2, lon + CELL / 2]];
+const sqKey = L.DomUtil.create("div", "sq-key");
+L.DomEvent.disableClickPropagation(sqKey);
+new (L.Control.extend({ onAdd: () => sqKey }))({ position: "topright" }).addTo(map);
+function paintSquares(items, title, tip) {
+  layer.clearLayers();
+  const s = SquareScale.scale(items.map(c => c.records));
+  sqKey.replaceChildren(el("div", { className: "title" }, SquareScale.foldButton(title, sqKey, "explorer.keyFolded")), SquareScale.legend(s, fmt));
+  sqKey.hidden = !items.length;
+  return items.map(c => L.rectangle(squareOf(c.lat, c.lon), {
+    color: s.stroke(c.records), weight: 0.6, opacity: 0.7, fillColor: s.color(c.records), fillOpacity: SquareScale.FILL_OPACITY
+  }).bindTooltip(tip(c)).addTo(layer));
+}
+function drawCells(cells) {
+  paintSquares(cells, "Records per 2 km square", c => `${fmt(c.records)} records · ${fmt(c.taxa)} taxa — click for details`)
+    .forEach((square, i) => square.on("click", event => openCell(cells[i], event.target)));
+}
+
+// Popups stay inside the visible map: clear of its edges and of the layers box in the top-right corner
+function popupOptions() {
+  const corner = map.getContainer().querySelector(".leaflet-top.leaflet-right"), top = (corner ? corner.offsetHeight : 0) + 16;
+  return { maxWidth: 320, autoPanPaddingTopLeft: L.point(16, top), autoPanPaddingBottomRight: L.point(16, 16) };
+}
+
+async function openCell(c, marker) {
+  const params = query(); params.set("lat", c.lat); params.set("lon", c.lon);
+  const box = el("div", { className: "cell-popup" }, el("p", { textContent: "Loading…" }));
+  // the species list may not be taller than the map leaves room for, so the whole popup fits on screen
+  const room = Math.max(90, map.getSize().y - popupOptions().autoPanPaddingTopLeft.y - 150);
+  marker.unbindPopup(); marker.bindPopup(box, popupOptions()).openPopup(L.latLng(c.lat, c.lon));
+  const fit = () => { const popup = marker.getPopup(); if (popup?.isOpen()) popup.update(); };   // re-measures and pans
+
+  try {
+    const d = await get("/cell", params);
+    const place = d.localities.map(l => l.name).slice(0, 2).join(", ");
+    box.replaceChildren(
+      el("h3", { textContent: `${fmt(d.records)} records of ${fmt(d.taxa)} taxa` }),
+      el("p", { textContent: [place, `${String(d.first_date).slice(0, 4)}–${String(d.last_date).slice(0, 4)}`,
+                              `${fmt(d.recorders)} recorders`].filter(Boolean).join(" · ") }),
+      el("ul", { style: `max-height: ${Math.min(220, room)}px` }, ...d.species.map(s => {
+        const short = s.name.split(" ").slice(0, 2).join(" ");
+        const name = el("span", {}, ...(s.common_name ? [el("span", { className: "cn", textContent: s.common_name })] : []),
+          el("span", { className: "n", textContent: short }));
+        if (s.threat) name.append(el("span", { className: "flag", textContent: s.threat }));
+        if (s.invasive) name.append(el("span", { className: "flag invasive", textContent: "invasive" }));
+        const button = el("button", { type: "button", title: [s.common_name, s.name].filter(Boolean).join(" · ") }, name,
+          el("span", { className: "c", textContent: `${fmt(s.records)} · ${s.last_year}` }));
+        button.addEventListener("click", () => { map.closePopup(); openSpecies(s.id); });
+        return el("li", {}, button);
+      })));
+  } catch (error) {
+    box.replaceChildren(el("p", { textContent: "Could not load this square: " + error.message }));
+  }
+  fit();
+}
+
+// The Filters button opens and closes the panel; it shows how many filters are set, so a folded panel
+// still says that the map is filtered.
+function countFilters() {
+  const searching = Boolean($("q").value.trim());
+  const set = [!searching && $("status").value, $("kingdom").value, $("from").value || $("to").value];
+  if (geo.available) set.push(picked.commune, picked.river, $("site").value, $("near").checked);
+  const n = set.filter(Boolean).length;
+  $("filters-active").textContent = n ? `${n} active` : "";
+}
+$("filters-toggle").addEventListener("click", () => {
+  const open = $("filters-toggle").getAttribute("aria-expanded") !== "true";
+  $("filters-toggle").setAttribute("aria-expanded", open);
+  $("filters-panel").hidden = !open;
+});
+
+async function refresh() {
+  const mine = ++request, params = query();
+  countFilters();
+  try {
+    const [summary, cells, species] = await Promise.all([
+      get("/summary", params), get("/grid", params), get("/species", params)]);
+    if (mine !== request) return;
+    $("k-records").textContent = fmt(summary.records);
+    $("k-taxa").textContent = fmt(summary.taxa);
+    $("k-places").textContent = fmt(summary.places);
+    drawChart($("chart"), summary.years, yearRange($("from"), $("to")), "chart-title", "chart-note");
+    drawCells(cells);
+    $("species").replaceChildren(...(species.length ? species.map(speciesRow) : [el("li", { className: "empty", textContent: "No records for these filters." })]));
+  } catch (error) {
+    $("species").replaceChildren(el("li", { className: "empty", textContent: "Could not load the data: " + error.message }));
+  }
+}
+
+function speciesRow(s) {
+  const button = el("button", { type: "button" },
+    ...(s.common_name ? [el("div", { className: "common", textContent: s.common_name })] : []),
+    el("div", { className: "name", textContent: s.name }),
+    el("div", { className: "meta" },
+      el("span", { textContent: [s.kingdom, s.phylum].filter(Boolean).join(" · ") }),
+      el("span", { textContent: `${fmt(s.records)} records · last ${s.last_year}` })));
+  if (s.statuses) button.append(el("div", { className: "tags" },
+    ...s.statuses.split(" | ").slice(0, 3).map(label => el("span", { className: "tag", textContent: label }))));
+  button.addEventListener("click", () => openSpecies(s.id));
+  return el("li", {}, button);
+}
+
+// The datasets of a species: a small button opens them in a popup; Escape, × or a click elsewhere closes it
+function closeDatasets(focusButton = true) {
+  if ($("d-datasets-pop").hidden) return;
+  $("d-datasets-pop").hidden = true; $("d-datasets-btn").setAttribute("aria-expanded", "false");
+  if (focusButton) $("d-datasets-btn").focus();
+}
+$("d-datasets-btn").addEventListener("click", () => {
+  if (!$("d-datasets-pop").hidden) return closeDatasets();
+  $("d-datasets-pop").hidden = false; $("d-datasets-btn").setAttribute("aria-expanded", "true");
+  $("d-datasets-close").focus();
+});
+$("d-datasets-close").addEventListener("click", () => closeDatasets());
+document.addEventListener("keydown", event => { if (event.key === "Escape") closeDatasets(); });
+document.addEventListener("click", event => {
+  if (!event.target.closest(".pop-wrap")) closeDatasets(false);
+});
+
+let currentSpecies = null;
+// `refit`: zoom the map to the species' places (on opening it, not when only the years change)
+async function openSpecies(id, refit = true) {
+  const mine = ++request;
+  if (refit) { $("d-from").value = $("from").value; $("d-to").value = $("to").value; }  // start from the map's years
+  const params = new URLSearchParams();
+  if ($("d-from").value) params.set("year_from", $("d-from").value);
+  if ($("d-to").value) params.set("year_to", $("d-to").value);
+  const d = await get(`/species/${id}`, params);
+  if (mine !== request) return;
+  currentSpecies = id;
+  $("overview").hidden = true; $("detail").hidden = false;
+  if (refit) document.querySelector("aside").scrollTop = 0;
+  $("d-common").textContent = d.common_name || ""; $("d-common").hidden = !d.common_name;
+  $("d-name").textContent = d.name;
+  const total = d.years.reduce((sum, y) => sum + y.records, 0);
+  $("d-meta").textContent = [d.kingdom, d.phylum, d.taxon_rank].filter(Boolean).join(" · ");
+  $("d-records").textContent = fmt(total);
+  $("d-places").textContent = d.points.length >= 3000 ? "3,000+" : fmt(d.points.length);   // the API lists 3,000 at most
+  $("d-places").title = d.points.length >= 3000 ? "At least 3,000 places" : "";
+  closeDatasets(false);
+  $("d-datasets-count").textContent = d.datasets.length === 1 ? "1 dataset" : `${d.datasets.length} datasets`;
+  $("d-datasets-btn").disabled = !d.datasets.length;
+  $("d-tags").replaceChildren(...d.statuses.map(s => el("span", { className: "tag " + s.scheme, textContent: s.label })));
+  drawChart($("d-chart"), d.years, yearRange($("d-from"), $("d-to")), "d-chart-title", "d-chart-note", false);
+  $("d-datasets").replaceChildren(...d.datasets.map(x => el("tr", {},
+    el("td", { textContent: x.name }), el("td", { className: "num", textContent: fmt(x.records) }))));
+  $("d-photos-title").hidden = !d.photos.length;
+  // credit with each photo: citizen-science photos are CC BY / CC BY-NC (creator and licence must be shown)
+  const licence = url => { const m = /licenses\/([a-z-]+)\/(\d\.\d)/i.exec(url || "");
+    return m ? `CC ${m[1].toUpperCase()} ${m[2]}` : /publicdomain\/zero/i.test(url || "") ? "CC0" : ""; };
+  $("d-photos").replaceChildren(...d.photos.map(p => {
+    const credit = [p.creator || p.rights_holder, licence(p.license)].filter(Boolean).join(" · ") || p.publisher || "";
+    return el("a", { href: p.link || p.url, target: "_blank", rel: "noopener", title: credit, className: "photo" },
+      el("img", { src: p.url, alt: `${d.common_name ? d.common_name + " (" + d.name + ")" : d.name}: ${p.title || "photo"}`, loading: "lazy", width: 400, height: 300 }),
+      el("small", { textContent: credit }));
+  }));
+  layer.clearLayers();
+  // its places, gathered into the same 2 km squares as the overview map
+  const squares = new Map();
+  d.points.forEach(p => {
+    const lat = Math.round(p.lat / CELL) * CELL, lon = Math.round(p.lon / CELL) * CELL, key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+    const sq = squares.get(key) || squares.set(key, { lat, lon, records: 0, places: [], last: "" }).get(key);
+    sq.records += p.records; sq.places.push(p.locality || "Unnamed place");
+    if ((p.last_date || "") > sq.last) sq.last = p.last_date;
+  });
+  const points = paintSquares([...squares.values()], `Records of ${d.common_name || d.name.split(" ").slice(0, 2).join(" ")}`,
+    q => `${[...new Set(q.places)].slice(0, 2).join(", ")}${q.places.length > 2 ? ", …" : ""} · ${fmt(q.records)} records · last ${q.last}`);
+  if (points.length && refit) map.fitBounds(L.featureGroup(points).getBounds().pad(0.2), { maxZoom: 13 });
+}
+
+// ---- Geography: commune, river and protected-area filters, and the layers drawn on the map ----
+const GEO_FILES = { communes: "geo/communes.geojson", rivers: "geo/rivers.geojson", natura: "geo/natura.geojson" };
+const GEO_STYLES = {
+  communes: () => ({ color: "#7a7a7a", weight: 1, dashArray: "4 3", fill: false }),
+  rivers: f => ({ color: "#1f78c8", weight: f.properties.cls === "primary" ? 1.8 : 0.9, opacity: 0.8, fill: false }),
+  natura: () => ({ color: "#8b5a2b", weight: 1, dashArray: "3 3", fillColor: "#8b5a2b", fillOpacity: 0.1 }),
+};
+const geoFiles = {}, geoLayers = {};
+const geoFile = name => geoFiles[name] ??= fetch(GEO_FILES[name]).then(r => {
+  if (!r.ok) throw new Error(`${GEO_FILES[name]}: ${r.status}`);
+  return r.json();
+});
+const plain = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+async function toggleLayer(name, on) {
+  if (on && !geoLayers[name]) {
+    geoLayers[name] = L.geoJSON(await geoFile(name), { pane: "geo", renderer: geoRenderer, interactive: false, style: GEO_STYLES[name] });
+  }
+  if (!geoLayers[name]) return;
+  if (on && $("show-" + name).checked) geoLayers[name].addTo(map); else geoLayers[name].remove();
+}
+
+// the outline of what is selected: commune, river, protected site; the map moves to the one just chosen
+async function drawOutline(focus) {
+  const wanted = [
+    picked.commune && ["commune", "communes", f => f.properties.name === picked.commune.key,
+      { color: "#4a4a4a", weight: 2.5, fillColor: "#7a7a7a", fillOpacity: 0.08 }],
+    picked.river && ["river", "rivers", f => f.properties.name === picked.river.key,
+      { color: "#0b5cad", weight: 4, opacity: 0.9, fill: false }],
+    $("site").value && $("site").value !== "any" && ["site", "natura", f => f.properties.code === $("site").value,
+      { color: "#6b3f17", weight: 2.5, fillColor: "#8b5a2b", fillOpacity: 0.14 }],
+  ].filter(Boolean);
+  const mine = drawOutline.run = (drawOutline.run || 0) + 1;
+  const shapes = await Promise.all(wanted.map(async ([kind, file, test, style]) => {
+    const feature = (await geoFile(file)).features.find(test);
+    return feature && [kind, L.geoJSON(feature, { pane: "geo", renderer: geoRenderer, interactive: false, style })];
+  }));
+  if (mine !== drawOutline.run) return;
+  outline.clearLayers();
+  shapes.filter(Boolean).forEach(([kind, shape]) => {
+    shape.addTo(outline);
+    if (kind === focus) map.fitBounds(shape.getBounds().pad(0.08), { maxZoom: 14 });
+  });
+}
+
+function geoHint() {
+  const parts = [];
+  if (picked.commune) parts.push(`${picked.commune.label}: commune of the canton of ${picked.commune.detail}`);
+  if (picked.river) parts.push(`${picked.river.label}: records within ${geo.river_m} m of it`);
+  if (Object.values(facets).some(Boolean)) parts.push("The place lists show only places with records for the place filters set.");
+  $("geo-hint").textContent = parts.join(" · ");
+  $("geo-hint").hidden = !parts.length;
+}
+
+// The place filters narrow each other (/geo/options): with a commune set, the river list holds only the rivers
+// with records along them in that commune, the protected areas only those with records in it, and so on for every
+// combination. A list is not narrowed by its own value; null means "not narrowed" (the whole catalogue).
+let facets = { communes: null, rivers: null, sites: null };
+function allowed(kind) {
+  const all = { commune: geo.communes, river: geo.rivers, site: geo.sites }[kind].filter(e => e.records > 0);
+  const facet = facets[{ commune: "communes", river: "rivers", site: "sites" }[kind]];
+  if (!facet) return all;
+  const counts = new Map(facet.map(f => [f.key, f.records]));
+  return all.filter(e => counts.get(e.key) > 0).map(e => ({ ...e, records: counts.get(e.key) }));
+}
+function fillPlaceLists() {
+  $("commune-list").replaceChildren(...allowed("commune").map(c =>
+    el("option", { value: c.label, label: `${c.detail} · ${fmt(c.records)} records` })));
+  $("river-list").replaceChildren(...allowed("river").map(r => el("option", { value: r.label, label: `${fmt(r.records)} records` })));
+  const site = $("site"), chosen = site.value, sites = allowed("site");
+  const anyCount = facets.sites ? (facets.sites.find(f => f.key === "any") || { records: 0 }).records : null;
+  site.replaceChildren(el("option", { value: "", textContent: "Anywhere" }),
+    el("option", { value: "any", disabled: anyCount === 0,
+      textContent: anyCount === null ? "Inside a Natura 2000 site" : `Inside a Natura 2000 site (${fmt(anyCount)})` }));
+  ["Habitats directive", "Birds directive"].forEach(kind => {
+    const listed = sites.filter(s => s.detail === kind);
+    if (!listed.length) return;
+    site.append(el("optgroup", { label: `Natura 2000, ${kind}` },
+      ...listed.map(s => el("option", { value: s.key, textContent: `${s.label} (${fmt(s.records)})` }))));
+  });
+  site.value = [...site.options].some(o => o.value === chosen) ? chosen : "";
+}
+async function updatePlaceLists() {
+  const params = new URLSearchParams();
+  if (picked.commune) params.set("commune", picked.commune.key);
+  if (picked.river) params.set("river", picked.river.key);
+  if ($("site").value) params.set("site", $("site").value);
+  if ($("near").checked) params.set("near_water", geo.near_water_m);
+  const mine = updatePlaceLists.run = (updatePlaceLists.run || 0) + 1;
+  const next = [...params].length ? await get("/geo/options", params) : { communes: null, rivers: null, sites: null };
+  if (mine !== updatePlaceLists.run) return;
+  facets = next;
+  fillPlaceLists(); geoHint();
+}
+
+// A search field with suggestions: an exact name applies at once; on Enter or when leaving the field,
+// the closest name (ignoring accents and case) is taken, or the field is marked when nothing matches.
+// The names it knows are those the other place filters allow (allowed()).
+function pickField(kind) {
+  const input = $(kind);
+  const apply = (entry, focus = true) => {
+    input.classList.remove("unknown"); input.removeAttribute("aria-invalid");
+    if (entry === picked[kind]) return;
+    picked[kind] = entry;
+    geoHint(); drawOutline(focus && entry ? kind : null).catch(() => {}); refresh();
+    updatePlaceLists().catch(() => {});
+  };
+  input.addEventListener("input", () => {
+    const text = plain(input.value), byName = new Map(allowed(kind).map(e => [plain(e.label), e]));
+    if (!text) apply(null); else if (byName.has(text)) apply(byName.get(text));
+  });
+  input.addEventListener("change", () => {
+    const text = plain(input.value), entries = allowed(kind);
+    if (!text) return apply(null);
+    const found = entries.find(e => plain(e.label) === text)
+      || entries.filter(e => plain(e.label).startsWith(text)).sort((a, b) => b.records - a.records)[0]
+      || entries.filter(e => plain(e.label).includes(text)).sort((a, b) => b.records - a.records)[0];
+    if (found) { input.value = found.label; apply(found); }
+    else { apply(null); input.classList.add("unknown"); input.setAttribute("aria-invalid", "true"); }
+  });
+}
+
+async function startGeo() {
+  try { geo = await get("/geo"); } catch (error) { geo = { available: false }; }
+  if (!geo.available) return;                   // a database without geography: the filters stay hidden
+  fillPlaceLists();
+  $("river").title = `Type a name and pick a river or stream: only records made within ${geo.river_m} m of it are kept`;
+  $("near-text").textContent = `Near a watercourse (within ${geo.near_water_m} m)`;
+  $("near-label").title = `Only records made within ${geo.near_water_m} m of a river or stream of the water agency's map, named or not`;
+  pickField("commune"); pickField("river");
+  $("site").addEventListener("change", () => {
+    drawOutline("site").catch(() => {}); refresh(); updatePlaceLists().catch(() => {});
+  });
+  $("near").addEventListener("change", () => { refresh(); updatePlaceLists().catch(() => {}); });
+  ["communes", "rivers", "natura"].forEach(name =>
+    $("show-" + name).addEventListener("change", event => toggleLayer(name, event.target.checked).catch(() => { event.target.checked = false; })));
+  const box = $("map-layers");
+  L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);   // clicks stay off the map
+  new (L.Control.extend({ onAdd: () => box }))({ position: "topright" }).addTo(map);
+  const legend = box.querySelector("legend");                                          // folds to its title
+  legend.replaceChildren(SquareScale.foldButton(legend.textContent, box, "explorer.layersFolded"));
+  box.hidden = false;
+  $("geo").hidden = false;
+}
+
+// the species page's years are the map's years too: changing them carries over when going back
+["d-from", "d-to"].forEach(id => $(id).addEventListener("change", () => {
+  $("from").value = $("d-from").value; $("to").value = $("d-to").value;
+  if (currentSpecies !== null) openSpecies(currentSpecies, false);
+}));
+
+$("back").addEventListener("click", () => {
+  currentSpecies = null;
+  $("detail").hidden = true; $("overview").hidden = false;
+  map.setView([49.78, 6.13], 10); refresh();
+});
+// Inside the generated app (an iframe, ?embed=1) the About link opens the app's About screen in the whole window
+if (new URLSearchParams(location.search).has("embed")) {
+  let app = location.origin;
+  try { if (document.referrer) app = new URL(document.referrer).origin; } catch (e) { /* keep this origin */ }
+  Object.assign($("about-link"), { href: app + "/about", target: "_top" });
+}
+
+// Sidebar width: drag the bar between the sidebar and the map, or focus it and use the arrow keys.
+// The width is kept in localStorage.
+const aside = document.querySelector("aside"), resizer = $("resizer");
+const setAsideWidth = px => {
+  const max = Math.max(300, Math.min(window.innerWidth * 0.7, window.innerWidth - 280));
+  const width = Math.round(Math.min(max, Math.max(300, px)));
+  aside.style.width = width + "px";
+  resizer.setAttribute("aria-valuenow", width);
+  return width;
+};
+const saved = Number(localStorage.getItem("explorer.sidebarWidth"));
+if (saved) setAsideWidth(saved);
+resizer.setAttribute("aria-valuemin", 300);
+resizer.addEventListener("pointerdown", event => {
+  event.preventDefault();
+  resizer.setPointerCapture(event.pointerId);
+  resizer.classList.add("dragging"); document.body.classList.add("resizing");
+});
+resizer.addEventListener("pointermove", event => {
+  if (resizer.hasPointerCapture(event.pointerId)) setAsideWidth(event.clientX - aside.getBoundingClientRect().left);
+});
+const endDrag = event => {
+  if (!resizer.classList.contains("dragging")) return;
+  resizer.releasePointerCapture?.(event.pointerId);
+  resizer.classList.remove("dragging"); document.body.classList.remove("resizing");
+  localStorage.setItem("explorer.sidebarWidth", aside.offsetWidth);
+};
+resizer.addEventListener("pointerup", endDrag);
+resizer.addEventListener("pointercancel", endDrag);
+resizer.addEventListener("keydown", event => {
+  const delta = { ArrowLeft: -20, ArrowRight: 20 }[event.key];
+  if (!delta) return;
+  event.preventDefault();
+  localStorage.setItem("explorer.sidebarWidth", setAsideWidth(aside.offsetWidth + delta));
+});
+let resizeFrame = 0;
+new ResizeObserver(() => {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame = requestAnimationFrame(() => { map.invalidateSize(); redrawCharts(); });
+}).observe(aside);
+["status", "kingdom", "from", "to"].forEach(id => $(id).addEventListener("change", refresh));
+let searchTimer = null;
+$("q").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(refresh, 300); });
+
+(async function start() {
+  catalogue = await get("/catalogue");
+  const status = $("status");
+  // "All records" first: it is the default, the map opens on everything that was recorded
+  status.append(el("option", { value: "", textContent: "All records", selected: true }),
+                el("option", { value: "threatened", textContent: "Threatened species (Red List: vulnerable to critically endangered)" }),
+                ...catalogue.statuses.filter(s => s.scheme === "Invasive").map(s =>
+                  el("option", { value: s.id, textContent: `Invasive alien species (EU list, ${fmt(s.taxa)} taxa found)` })));
+  const groups = {};
+  catalogue.statuses.filter(s => s.scheme !== "Invasive").forEach(s => {
+    groups[s.scheme] ??= status.appendChild(el("optgroup", { label: SCHEME_NAMES[s.scheme] || s.scheme }));
+    groups[s.scheme].append(el("option", { value: s.id, textContent: `${s.label} (${fmt(s.taxa)} taxa)` }));
+  });
+  catalogue.kingdoms.forEach(k => $("kingdom").append(el("option", { value: k, textContent: k })));
+  ["from", "to", "d-from", "d-to"].forEach(id => { $(id).min = catalogue.year_min; $(id).max = catalogue.year_max; });
+  await startGeo();
+  refresh();
+})();
+</script>
+</body>
+</html>

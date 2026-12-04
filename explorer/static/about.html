@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="appbar.js?v=12041316"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About · Species Invader</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,500;1,400;1,500&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+  /* the palette of the Explorer page (index.html) */
+  :root {
+    --ink: #14211d; --muted: #55635d; --line: #c9d3cb; --paper: #e8ede7; --card: #ffffff;
+    --accent: #2f6b4f; --accent-soft: #dbe8df;
+    --font: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --species: "Newsreader", Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: var(--font); color: var(--ink); background: var(--paper); font-size: 14px; line-height: 1.5; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 32px 48px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 32px 0 10px; }
+  p { margin: 0 0 10px; max-width: 80ch; }
+  .lede { color: var(--muted); font-size: 15px; }
+  a { color: var(--accent); }
+  .sheet { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 18px 20px; }
+  .sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+  .source { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 4px;
+            padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+  .source h3 { margin: 0 0 2px; font-size: 14px; line-height: 1.35; }
+  .source .meta { color: var(--muted); font-size: 12px; }
+  .source b.count { margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .source .links { margin-top: auto; padding-top: 6px; }
+  .source .links a { margin-right: 12px; font-size: 12px; }
+  ol.chain { margin: 0; padding-left: 20px; } ol.chain li { margin-bottom: 4px; }
+  .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+  table.plain { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.plain td, table.plain th { text-align: left; padding: 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.plain td.num, table.plain th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 12px; }
+  table.plain th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; background: var(--paper); padding: 1px 5px; border-radius: 4px; }
+  .empty { color: var(--muted); }
+  @media (max-width: 760px) { main { padding: 20px; } .columns { grid-template-columns: minmax(0, 1fr); } }
+
+  /* "How it is built: BESSER" */
+  .built { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .built h3 { margin: 0 0 8px; font-size: 15px; }
+  .built .sheet > p:last-child, .built .sheet > ul:last-child { margin-bottom: 0; }
+  .built a:focus-visible, .built summary:focus-visible { outline: 3px solid #1d5fa8; outline-offset: 2px; border-radius: 2px; }
+  .pipe { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 26px; }
+  .pipe > li { position: relative; border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; background: var(--card);
+               display: flex; flex-direction: column; gap: 3px; }
+  .pipe > li b { font-size: 14px; line-height: 1.3; }
+  .pipe > li span { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+  .pipe > li:nth-child(-n+3)::after { content: "→"; position: absolute; right: -21px; top: 50%; transform: translateY(-50%);
+               color: #7d9084; font-size: 18px; line-height: 1; }
+  .pipe > li.model { border-color: var(--accent); border-width: 2px; padding: 9px 11px; }
+  .pipe > li.gen { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pipe > li.gen span { color: #e3efe7; }
+  .pipe > li.label { grid-column: 1 / -1; border: 0; padding: 2px 0 0; background: none; color: var(--muted); font-size: 12.5px; flex-direction: row; gap: 6px; }
+  .pipe > li.out { border-top: 3px solid var(--accent); }
+  .pipe > li.hand { border-style: dashed; border-color: #7d9084; }
+  .tag { align-self: flex-start; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; padding: 1px 6px; border-radius: 4px;
+         background: var(--accent-soft); color: var(--ink); margin-bottom: 2px; }
+  .tag.hand { background: none; border: 1px dashed #7d9084; }
+  .pipe > li.gen .tag { background: #fff; }
+  figure.diagram { margin: 0; }
+  figure.diagram .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+  figure.diagram .scroll:focus-visible { outline: 3px solid #1d5fa8; outline-offset: 2px; }
+  figure.diagram svg, figure.diagram img { display: block; width: 100%; min-width: 860px; height: auto; }
+  figure.diagram figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; max-width: 90ch; }
+  .built details { border-top: 1px solid var(--line); }
+  .built details:last-of-type { border-bottom: 1px solid var(--line); }
+  .built summary { cursor: pointer; padding: 7px 0; font-weight: 600; }
+  .built summary small { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-left: 6px; }
+  .built details table.plain { margin: 0 0 10px; }
+  .built details table.plain td { padding: 3px 0; border-bottom: 0; }
+  .built details table.plain td + td { color: var(--muted); padding-left: 12px; }
+  .models { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
+  .models .sheet { border-top: 3px solid var(--accent); }
+  .models .big { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+  .models ul { margin: 0 0 10px; padding-left: 18px; } .models li { margin-bottom: 4px; }
+  @media (max-width: 900px) { .models { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 760px) {
+    .pipe { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    .pipe > li:nth-child(-n+3)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -22px; transform: translateX(-50%); }
+    .pipe > li.label { margin-top: -10px; } .pipe > li.out { margin-top: -14px; }
+    .pipe > li.label + li { margin-top: -14px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>About</h1>
+  <p class="lede">Species Invader shows where species were recorded in Luxembourg, which of them are threatened,
+    protected or invasive, and what an invasive species could find if it arrived somewhere. Everything in it is
+    open data, downloaded as files and loaded into one local database.</p>
+
+  <h2>Credits and licences</h2>
+  <div class="sheet">
+    <p>Records: the National Museum of Natural History and the water agency on
+      <a href="https://data.public.lu/en/organizations/musee-national-dhistoire-naturelle-luxembourg/" target="_blank" rel="noopener">data.public.lu</a>
+      (CC0), and the citizen-science platforms iNaturalist, Observation.org and naturgucker through GBIF (CC0, CC BY
+      or CC BY-NC per record; each photo is credited with its creator and licence where it is shown).</p>
+    <p>Statuses: those the museum attaches to each taxon (some lists date from 2001–2011), the 2025 Red List of
+      vascular plants and the
+      <a href="https://www.gbif.org/dataset/79d65658-526c-4c78-9d24-1870d67f8439" target="_blank" rel="noopener">EU list of invasive species of Union concern</a>.</p>
+    <p>Common names: the vernacular names of the <a href="https://www.gbif.org/dataset/d7dddbf4-2cf0-4f39-9b2a-bb099caae36c" target="_blank" rel="noopener">GBIF Backbone Taxonomy</a>
+      (English, French, German and Luxembourgish), the name most of its sources give.</p>
+    <p>Places: communes, rivers and Natura 2000 sites are open geodata of the land registry (ACT), the water agency
+      (AGE) and the Ministry of the Environment, published on data.public.lu and
+      <a href="https://map.geoportail.lu/" target="_blank" rel="noopener">geoportail.lu</a> (CC0). Map tiles ©
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p>
+    <p>The database and its API were generated with <a href="https://github.com/BESSER-PEARL/BESSER" target="_blank" rel="noopener">BESSER</a>
+      from a model imported from the archives. Any reuse of the data must keep the licence of each record and the
+      photo credits, and cite the GBIF datasets.</p>
+  </div>
+
+  <h2>Sources</h2>
+  <div class="sources" id="s-sources"><p class="empty">Loading…</p></div>
+
+  <h2>From file to screen</h2>
+  <div class="sheet">
+    <ol class="chain">
+      <li>Each source is a <b>Darwin Core Archive</b>: a zip with the data and a file describing its columns.</li>
+      <li>An importer reads that description and builds a <b>BESSER model</b> (the class diagram).</li>
+      <li>BESSER generates the <b>database and the API</b> from the model.</li>
+      <li>A loader fills the database <code id="s-db"></code> with the rows of the archives.</li>
+      <li>The app's screens ask the API for counts and draw them.</li>
+    </ol>
+  </div>
+
+  <h2 id="besser">How it is built: BESSER</h2>
+  <div class="built">
+    <div class="sheet">
+      <p><a href="https://github.com/BESSER-PEARL/BESSER" target="_blank" rel="noopener">BESSER</a> is an open-source
+        low-code platform from the Luxembourg Institute of Science and Technology (LIST). You describe a system as
+        models (what the data is, what the screens show, what the assistant can do) and its generators write the
+        running software from them. The models can be drawn in the
+        <a href="https://editor.besser-pearl.org" target="_blank" rel="noopener">BESSER online editor</a> or, as here,
+        written in a few lines of Python.</p>
+      <p>For Species Invader, nobody designed the database by hand. The museum's files already say what their columns
+        mean; our importer turns that description into a BESSER model, and BESSER builds the application from it.</p>
+    </div>
+
+    <div class="sheet">
+      <h3>From an archive to a running app</h3>
+      <ol class="pipe" aria-label="The steps from a Darwin Core Archive to the running app">
+        <li><em class="tag">Open standard</em><b>Darwin Core Archive</b><span>A zip of records. Its file <code>meta.xml</code> describes every column.</span></li>
+        <li class="hand"><em class="tag hand">Written by us</em><b>Our importer</b><span>Reads <code>meta.xml</code> and the data, and writes the model. Works on any archive.</span></li>
+        <li class="model"><em class="tag">BESSER model</em><b>B-UML class diagram</b><span>Classes, attributes and links: the diagram below. The screens and the assistant are models too.</span></li>
+        <li class="gen"><em class="tag">BESSER</em><b>BESSER generators</b><span>Read the three models and write the code of the app.</span></li>
+        <li class="label"><b>Generated by BESSER:</b></li>
+        <li class="out"><b>SQL database</b><span>One table per class (SQLite here).</span></li>
+        <li class="out"><b>REST API</b><span>FastAPI, with an endpoint per class.</span></li>
+        <li class="out"><b>Web app</b><span>React: menu, routes, the Notebook screen and the frame of every screen.</span></li>
+        <li class="out"><b>Assistant</b><span>An agent on the BESSER Agentic Framework, docked beside every screen.</span></li>
+        <li class="label"><b>Written by hand and plugged in:</b></li>
+        <li class="out hand"><b>Explorer, Introduce a species, Home, About</b><span>Four web pages, embedded as screens of the GUI model.</span></li>
+        <li class="out hand"><b>Counting endpoints</b><span>The queries behind the map and the what-if tool.</span></li>
+        <li class="out hand"><b>Loader and summaries</b><span>Scripts that fill the generated database from the archives.</span></li>
+        <li class="out hand"><b>The assistant's tools and instructions</b><span>Written by us inside the agent model; BESSER generates the agent around them.</span></li>
+      </ol>
+      <p>So the honest split: the data structure, the database, the API, the app shell, the Notebook screen and the
+        assistant's runtime are generated; the map pages and the calculations specific to this hackathon are
+        hand-written and sit outside the generated folder, so regenerating never overwrites them.</p>
+    </div>
+
+    <div class="sheet">
+      <h3>The class diagram</h3>
+      <figure class="diagram">
+        <div class="scroll" id="m-diagram" tabindex="0" role="group" aria-label="Class diagram, scrollable">
+          <img src="model/class-diagram.svg" width="1195" height="1072"
+               alt="UML class diagram of the domain model: Occurrence in the centre, linked to Taxon, Event, Location, Dataset and Multimedia; Taxon linked to ConservationStatus; enumerations and derived summary tables below. The classes and their attributes are listed under the diagram.">
+        </div>
+        <figcaption>The domain model of this app, drawn from the model itself: <span data-m="domain.counts.core_classes">7</span> classes
+          imported from the Darwin Core archives, <span data-m="domain.counts.enumerations">8</span> enumerations and
+          <span data-m="domain.counts.derived_classes">5</span> summary tables we added for the screens and the assistant.
+          One occurrence is one sighting: of a taxon, at a location, during an event, from a dataset.
+          <a href="model/class-diagram.svg" target="_blank" rel="noopener">Open the diagram full size</a></figcaption>
+      </figure>
+      <h3 style="margin-top: 18px">Classes and their attributes</h3>
+      <div id="m-classes"><p class="empty">Loading…</p></div>
+    </div>
+
+    <div class="models">
+      <div class="sheet">
+        <h3>1. Domain model</h3>
+        <p class="big"><span data-m="domain.counts.classes">12</span> classes · <span data-m="domain.counts.attributes">81</span> attributes ·
+          <span data-m="domain.counts.associations">6</span> associations · <span data-m="domain.counts.enumerations">8</span> enumerations</p>
+        <p>What the data is. <span data-m="domain.counts.core_classes">7</span> classes come from the archives through the
+          importer; <span data-m="domain.counts.derived_classes">5</span> are summaries we added. It also carries
+          <span data-m="domain.counts.constraints">2</span> rules (latitude and longitude must be valid). The database
+          and the API are generated from it.</p>
+      </div>
+      <div class="sheet">
+        <h3>2. GUI model</h3>
+        <p class="big"><span data-m="gui.counts.screens">5</span> screens</p>
+        <ul id="m-screens"><li class="empty">Loading…</li></ul>
+        <p>Every screen is declared in the model. <span data-m="gui.counts.modelled_screens">1</span> is built entirely
+          from model elements; <span data-m="gui.counts.embedded_screens">4</span> embed a hand-written page.</p>
+      </div>
+      <div class="sheet">
+        <h3>3. Agent model</h3>
+        <p class="big"><span data-m="agent.counts.states">2</span> states · <span data-m="agent.counts.tools">7</span> tools ·
+          <span data-m="agent.counts.skills">2</span> skills</p>
+        <p id="m-agent">The assistant waits for a question, then reasons about it with a language model
+          (<span data-m="agent.llm.provider">OpenAI</span> <code data-m="agent.llm.model">gpt-6.2-sol</code>), calling its
+          tools for up to <span data-m="agent.max_steps">30</span> steps, and answers.</p>
+        <ul id="m-tools"><li class="empty">Loading…</li></ul>
+        <p>It only reads the database; every number in an answer comes from a tool.</p>
+      </div>
+    </div>
+
+    <div class="sheet">
+      <h3>Try it yourself</h3>
+      <p>The three models are exported as one BESSER project file, <code>lux_species_explorer.project.json</code>
+        (<a href="model/lux_species_explorer.project.json" download>download it</a>). Open
+        <a href="https://editor.besser-pearl.org" target="_blank" rel="noopener">editor.besser-pearl.org</a>, choose
+        File, Import, Project file, and you can browse and edit the class diagram and the agent, then generate code
+        from them.</p>
+      <p><b>Why it matters:</b> nothing here is specific to Luxembourg. Point the importer at another country's or
+        another museum's Darwin Core data, regenerate, and the same database, API, app and assistant come out.</p>
+    </div>
+  </div>
+
+  <div class="columns">
+    <div>
+      <h2>What is in the database</h2>
+      <div class="sheet"><table class="plain"><thead><tr><th>Table</th><th class="num">Rows</th></tr></thead><tbody id="s-tables"></tbody></table></div>
+    </div>
+    <div>
+      <h2>Datasets inside the archives</h2>
+      <div class="sheet"><table class="plain"><thead><tr><th>Dataset</th><th class="num">Years</th><th class="num">Records</th></tr></thead><tbody id="s-datasets"></tbody></table></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// "How it is built: BESSER": figures and lists read from model/model.json, which tools/model_diagram.py
+// writes from the models in app/build_app.py. The numbers in the HTML are the values at the time of writing.
+(async function builtWithBesser() {
+  const byId = id => document.getElementById(id);
+  const make = (tag, text, className) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (className) n.className = className; return n; };
+  // the diagram inline, so it uses the page's font; the <img> stays if this fails
+  fetch("model/class-diagram.svg").then(r => r.ok ? r.text() : Promise.reject(r.status)).then(text => {
+    const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+    if (svg.nodeName !== "svg") return;
+    svg.removeAttribute("width"); svg.removeAttribute("height");
+    byId("m-diagram").replaceChildren(document.importNode(svg, true));
+  }).catch(() => {});
+
+  let m;
+  try {
+    const response = await fetch("model/model.json");
+    if (!response.ok) throw new Error(response.status);
+    m = await response.json();
+  } catch (error) {
+    ["m-classes", "m-screens", "m-tools"].forEach(id => byId(id).replaceChildren(make(id === "m-classes" ? "p" : "li", "Could not load the model description.", "empty")));
+    return;
+  }
+  document.querySelectorAll("[data-m]").forEach(node => {
+    const value = node.dataset.m.split(".").reduce((o, key) => o == null ? o : o[key], m);
+    if (value != null) node.textContent = value;
+  });
+
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const group = (title, classes) => [make("p", title, "empty"), ...classes.map(c => {
+    const details = make("details");
+    const summary = make("summary", c.name);
+    summary.append(make("small", plural(c.attributes.length, "attribute")));
+    const body = make("tbody");
+    c.attributes.forEach(a => { const row = make("tr"); row.append(make("td", a.name), make("td", a.type + (a.optional ? ", optional" : ""))); body.append(row); });
+    const table = make("table", null, "plain"); table.append(body);
+    details.append(summary, make("p", c.description.replace(/ Derived from the occurrences; filled by .*$/, ""), "empty"), table);
+    return details;
+  })];
+  const enums = m.domain.enumerations.map(e => {
+    const details = make("details");
+    const summary = make("summary", e.name);
+    summary.append(make("small", plural(e.literals.length, "value")));
+    details.append(summary, make("p", e.literals.join(", ")));
+    return details;
+  });
+  byId("m-classes").replaceChildren(
+    ...group("Imported from the Darwin Core archives", m.domain.classes.filter(c => !c.derived)),
+    ...group("Summary tables, computed from the occurrences", m.domain.classes.filter(c => c.derived)),
+    make("p", "Enumerations (allowed values)", "empty"), ...enums);
+  byId("m-classes").querySelectorAll("p.empty").forEach((p, i) => { if (p.parentElement.id === "m-classes") p.style.margin = i ? "14px 0 6px" : "0 0 6px"; });
+
+  const SCREEN_NAMES = { Invader: "Introduce a species" };
+  byId("m-screens").replaceChildren(...m.gui.screens.map(s => {
+    const li = make("li");
+    li.append(make("b", SCREEN_NAMES[s.name] || s.name), ": " + s.contains.filter(c => c !== "menu").join(", "));
+    return li;
+  }));
+
+  // one plain line per tool; a tool added to the code later shows with its own description
+  const TOOLS = {
+    run_sql: "asks the database a read-only question",
+    make_chart: "draws a chart from the records",
+    make_map: "draws a map of where something was recorded",
+    forecast: "projects a yearly series up to 10 years ahead, with a range",
+    species_interactions: "looks up what a species eats and what eats it, from published studies",
+    impact_scenario: "works out a what-if: what a given number of predators could take in a year",
+    introduction_assessment: "runs the Introduce a species calculation for a place"
+  };
+  byId("m-tools").replaceChildren(...m.agent.tools.map(t => {
+    const li = make("li");
+    li.append(make("code", t.name), " " + (TOOLS[t.name] || t.description));
+    return li;
+  }));
+})();
+</script>
+
+<script>
+const API = "/explorer/api";
+const fmt = n => Number(n).toLocaleString("en-GB");
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  children.forEach(child => node.append(child));
+  return node;
+};
+const TABLE_NAMES = { occurrence: "Occurrence (one sighting)", taxon: "Taxon (species or other rank)",
+  location: "Location", event: "Event (date and method)", dataset: "Dataset", multimedia: "Multimedia (photos)",
+  conservationstatus: "ConservationStatus" };
+
+(async function start() {
+  let s;
+  try {
+    const response = await fetch(`${API}/sources`);
+    if (!response.ok) throw new Error(`/sources: ${response.status}`);
+    s = await response.json();
+  } catch (error) {
+    $("s-sources").replaceChildren(el("p", { className: "empty", textContent: "Could not load the sources: " + error.message }));
+    return;
+  }
+  $("s-db").textContent = s.database;
+  $("s-sources").replaceChildren(...s.sources.map(src => {
+    const links = el("div", { className: "links" });
+    [["Publisher's page", src.source_url], ["GBIF", src.gbif_url], [src.license, src.license_url]].forEach(([text, url]) => {
+      if (text && url) links.append(el("a", { href: url, target: "_blank", rel: "noopener", textContent: text }));
+    });
+    const count = src.role === "checklist"
+      ? `${fmt(src.names)} species names listed · ${fmt(src.matched_taxa)} taxa found in the records`
+      : src.role === "geography" ? src.count_text : `${fmt(src.records)} records`;
+    return el("div", { className: "source" },
+      el("h3", { textContent: src.title }),
+      el("span", { className: "meta", textContent: [src.publisher, src.format, src.published && "published " + src.published].filter(Boolean).join(" · ") }),
+      el("b", { className: "count", textContent: count }),
+      el("span", { className: "meta", textContent: src.role === "checklist" ? `Used for the status "${src.status}"`
+        : src.role === "geography" ? src.used_for : "Used for the map, the charts and the species pages" }),
+      links);
+  }));
+  $("s-tables").replaceChildren(...s.tables.map(t => el("tr", {},
+    el("td", { textContent: TABLE_NAMES[t.name] || t.name }), el("td", { className: "num", textContent: fmt(t.rows) }))));
+  $("s-datasets").replaceChildren(...s.datasets.map(d => el("tr", {},
+    el("td", { textContent: d.name }),
+    el("td", { className: "num", textContent: d.first_year === d.last_year ? d.first_year : `${d.first_year}–${d.last_year}` }),
+    el("td", { className: "num", textContent: fmt(d.records) }))));
+})();
+</script>
+</body>
+</html>

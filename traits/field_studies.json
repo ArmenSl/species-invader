@@ -1,0 +1,114 @@
+{
+  "about": "Published diet studies of species on the EU list of invasive alien species, typed in by hand from the publications. Used by explorer/introduce.py (the field_evidence block of /assess) and by the assistant tools species_interactions and impact_scenario. Every figure is copied from the table named in 'source_table'; nothing here is computed.",
+  "how_to_add": [
+    "Add an object to the list under the species' EU-list name ('Genus species', as in traits/traits.json). A species can have several studies.",
+    "kind 'prey_taxa': rows name taxa, value is the number of samples the taxon was found in, and 'denominator' is the number of samples that value is out of.",
+    "kind 'categories': rows name food categories, value is a percentage of the samples (unit says of what).",
+    "Row fields: 'taxon' as printed in the publication; 'rank' species | species_pair | genus | group; 'match_names' the 'Genus species' names to look up in the museum data (synonyms included; leave empty for genus and group rows); 'ambiguous': true when the method could not tell the listed species apart.",
+    "Fill 'licence' from the publication itself. If it is not an open licence that allows reuse, copy figures only, with the citation.",
+    "State in 'metric' what the number is and in 'not' what it is not. Restart the server afterwards (the file is read once)."
+  ],
+  "studies": {
+    "Procyon lotor": [
+      {
+        "id": "dillen2026",
+        "kind": "prey_taxa",
+        "short_citation": "Dillen et al. 2026",
+        "citation": "Dillen, N., Van Driessche, C., Everts, T., Neyrinck, S., Halfmaerten, D., De Beer, B., Danneels, H. & Brys, R. (2026). Vertebrate consumption by raccoon (Procyon lotor) in two Walloon forests: insights from DNA metabarcoding on faecal samples. Reports of the Research Institute for Nature and Forest 2026 (43). Research Institute for Nature and Forest, Brussels.",
+        "doi": "10.21436/inbor.149599423",
+        "url": "https://doi.org/10.21436/inbor.149599423",
+        "licence": "CC BY 4.0",
+        "licence_note": "Stated in the report: Creative Commons Attribution 4.0.",
+        "country": "Belgium",
+        "region": "Wallonia: Forêt de Freyr near Saint-Hubert (Ardennes), and Forêt d'Anlier and the area around Arlon, at the southern tip of Belgium bordering Luxembourg",
+        "period": "2024-2025 (spring 2024, summer 2024, spring 2025)",
+        "method": "DNA metabarcoding (12S, vertebrate primers) of droppings from raccoons caught in baited cage traps",
+        "sample": {"unit": "droppings", "collected": 107, "passed_quality_filter": 100, "with_prey_signal": 51},
+        "denominator": 51,
+        "denominator_label": "droppings with vertebrate prey DNA",
+        "source_table": "Table 3: prevalence and mean relative read abundance (RRA) of the 30 prey taxa across the 51 samples with a detectable prey signal",
+        "headline": "Found in raccoon droppings in two Walloon forests, one next to the Luxembourg border.",
+        "metric": "Number of droppings, out of the 51 with vertebrate prey DNA, in which the taxon's DNA was found.",
+        "not": "Not a count of animals killed and not a kill rate: one dropping can hold one meal or the trace of a scavenged animal, and the report says it cannot quantify the effect on prey populations.",
+        "caveats": [
+          "The method targeted vertebrates only: plants and invertebrates such as insects, snails, worms and crayfish were not looked for.",
+          "One study, two forests, 107 droppings, of which 51 held vertebrate prey DNA.",
+          "The authors call bird detections largely uncertain with this marker.",
+          "Taxa that match the trap bait (dog food, marine fish; also wild boar) were excluded by the authors."
+        ],
+        "prey": [
+          {"taxon": "Rana temporaria", "rank": "species", "value": 21, "rra_mean": 0.3601516942, "match_names": ["Rana temporaria"]},
+          {"taxon": "Anatinae", "rank": "group", "value": 8, "rra_mean": 0.07006096468, "match_names": []},
+          {"taxon": "Bufo bufo", "rank": "species", "value": 7, "rra_mean": 0.08004406976, "match_names": ["Bufo bufo"]},
+          {"taxon": "Apodemus sylvaticus / A. flavicollis", "rank": "species_pair", "value": 6, "rra_mean": 0.07474096897, "match_names": ["Apodemus sylvaticus", "Apodemus flavicollis"], "ambiguous": true},
+          {"taxon": "Gallinula chloropus", "rank": "species", "value": 5, "rra_mean": 0.05207177912, "match_names": ["Gallinula chloropus"]},
+          {"taxon": "Lissotriton helveticus", "rank": "species", "value": 5, "rra_mean": 0.047236054, "match_names": ["Lissotriton helveticus"]},
+          {"taxon": "Columba", "rank": "genus", "value": 4, "rra_mean": 0.02863302544, "match_names": []},
+          {"taxon": "Salamandra salamandra", "rank": "species", "value": 4, "rra_mean": 0.02144303173, "match_names": ["Salamandra salamandra"]},
+          {"taxon": "Lissotriton vulgaris", "rank": "species", "value": 4, "rra_mean": 0.0200491531, "match_names": ["Lissotriton vulgaris"]},
+          {"taxon": "Ichthyosaura alpestris", "rank": "species", "value": 4, "rra_mean": 0.01835366884, "match_names": ["Ichthyosaura alpestris"]},
+          {"taxon": "Turdus", "rank": "genus", "value": 3, "rra_mean": 0.03980007433, "match_names": []},
+          {"taxon": "Triturus cristatus", "rank": "species", "value": 3, "rra_mean": 0.02196412793, "match_names": ["Triturus cristatus"]},
+          {"taxon": "Carassius sp.", "rank": "genus", "value": 3, "rra_mean": 0.008551966437, "match_names": []},
+          {"taxon": "Pelophylax sp.", "rank": "genus", "value": 3, "rra_mean": 0.001817925306, "match_names": []},
+          {"taxon": "Cyprinus carpio", "rank": "species", "value": 2, "rra_mean": 0.02364719, "match_names": ["Cyprinus carpio"]},
+          {"taxon": "Salmo salar", "rank": "species", "value": 2, "rra_mean": 0.0205685551, "match_names": ["Salmo salar"]},
+          {"taxon": "Pseudorasbora parva", "rank": "species", "value": 2, "rra_mean": 0.02038242696, "match_names": ["Pseudorasbora parva"]},
+          {"taxon": "Cottus rhenanus", "rank": "species", "value": 2, "rra_mean": 0.005535851896, "match_names": ["Cottus rhenanus"]},
+          {"taxon": "Lepomis gibbosus", "rank": "species", "value": 2, "rra_mean": 0.002824623843, "match_names": ["Lepomis gibbosus"]},
+          {"taxon": "Fringilla", "rank": "genus", "value": 1, "rra_mean": 0.01960784314, "match_names": []},
+          {"taxon": "Meles meles", "rank": "species", "value": 1, "rra_mean": 0.01960784314, "match_names": ["Meles meles"]},
+          {"taxon": "Pernis apivorus", "rank": "species", "value": 1, "rra_mean": 0.01704364783, "match_names": ["Pernis apivorus"]},
+          {"taxon": "Tinca tinca", "rank": "species", "value": 1, "rra_mean": 0.01684004527, "match_names": ["Tinca tinca"]},
+          {"taxon": "Passeriformes", "rank": "group", "value": 1, "rra_mean": 0.006514730851, "match_names": []},
+          {"taxon": "Fulica atra", "rank": "species", "value": 1, "rra_mean": 0.0008248479936, "match_names": ["Fulica atra"]},
+          {"taxon": "Gasterosteus aculeatus", "rank": "species", "value": 1, "rra_mean": 0.0007851723713, "match_names": ["Gasterosteus aculeatus"]},
+          {"taxon": "Lampetra planeri / L. fluviatilis", "rank": "species_pair", "value": 1, "rra_mean": 0.0006265202816, "match_names": ["Lampetra planeri", "Lampetra fluviatilis"], "ambiguous": true},
+          {"taxon": "Rutilus rutilus", "rank": "species", "value": 1, "rra_mean": 0.0001547372203, "match_names": ["Rutilus rutilus"]},
+          {"taxon": "Myodes glareolus", "rank": "species", "value": 1, "rra_mean": 0.00008247469181, "match_names": ["Myodes glareolus", "Clethrionomys glareolus"]},
+          {"taxon": "Garrulus glandarius", "rank": "species", "value": 1, "rra_mean": 0.00003498563145, "match_names": ["Garrulus glandarius"]}
+        ]
+      }
+    ],
+    "Nyctereutes procyonoides": [
+      {
+        "id": "drygala2013",
+        "kind": "categories",
+        "short_citation": "Drygala et al. 2013",
+        "citation": "Drygala, F., Werner, U. & Zoller, H. (2013). Diet composition of the invasive raccoon dog (Nyctereutes procyonoides) and the native red fox (Vulpes vulpes) in north-east Germany. Hystrix, the Italian Journal of Mammalogy 24(2): 190-194.",
+        "doi": "10.4404/hystrix-24.2-8867",
+        "url": "https://doi.org/10.4404/hystrix-24.2-8867",
+        "licence": "Not confirmed",
+        "licence_note": "The PDF footer carries a Creative Commons mark with '(c) 2014 Associazione Teriologica Italiana' but the licence variant could not be read, and the article page states none. Only figures are used here, with the citation; no text or table layout is copied.",
+        "country": "Germany",
+        "region": "Mecklenburg-Western Pomerania (north-east Germany)",
+        "period": "August 2004 to January 2007",
+        "method": "Stomach contents of hunted and road-killed raccoon dogs, rinsed through a sieve and sorted",
+        "sample": {"unit": "stomachs", "collected": 253, "in_table": 225},
+        "denominator": 225,
+        "denominator_label": "raccoon dog stomachs",
+        "source_table": "Table 1: frequency of occurrence of food items, raccoon dog, all seasons (n = 225)",
+        "headline": "Found in raccoon dog stomachs in north-east Germany, not in Luxembourg.",
+        "metric": "Frequency of occurrence: the percentage of the 225 stomachs that held the food category. Categories overlap, so they do not add up to 100.",
+        "not": "Not a count of animals killed and not a share of the diet by weight. Carrion and plant material were eaten as often as live prey.",
+        "caveats": [
+          "From north-east Germany, not Luxembourg: the food on offer differs.",
+          "The paper counts food categories, not prey species; amphibians were mostly brown frogs (Rana sp.) and toads (Bufo sp.).",
+          "One study; the raccoon dog is a different species from the raccoon."
+        ],
+        "categories": [
+          {"category": "Edible plant material", "value": 63.1, "unit": "% of stomachs", "note": "almost all maize and fruit"},
+          {"category": "Insects", "value": 53.3, "unit": "% of stomachs", "note": "mostly beetles"},
+          {"category": "Birds", "value": 25.8, "unit": "% of stomachs"},
+          {"category": "Carrion", "value": 24.4, "unit": "% of stomachs"},
+          {"category": "Earthworms", "value": 19.1, "unit": "% of stomachs"},
+          {"category": "Small mammals", "value": 17.3, "unit": "% of stomachs"},
+          {"category": "Amphibians", "value": 16.0, "unit": "% of stomachs", "note": "mostly brown frogs and toads"},
+          {"category": "Snails", "value": 8.4, "unit": "% of stomachs"},
+          {"category": "Reptiles", "value": 2.2, "unit": "% of stomachs"},
+          {"category": "Fish", "value": 0.9, "unit": "% of stomachs"}
+        ]
+      }
+    ]
+  }
+}

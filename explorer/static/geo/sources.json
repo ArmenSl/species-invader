@@ -1,0 +1,45 @@
+[
+  {
+    "key": "communes",
+    "title": "Administrative boundaries of the Grand Duchy of Luxembourg (communes and cantons)",
+    "publisher": "Administration du cadastre et de la topographie",
+    "license": "Public Domain (CC0 1.0)",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source_url": "https://data.public.lu/en/datasets/limites-administratives-du-grand-duche-de-luxembourg/",
+    "file_url": "https://download.data.public.lu/resources/limites-administratives-du-grand-duche-de-luxembourg/20261105-040012/limadmin.geojson",
+    "format": "GeoJSON",
+    "published": "2026-11-05",
+    "used_for": "Used for the commune filter and the commune outlines on the map",
+    "role": "geography",
+    "count_text": "100 communes in 12 cantons"
+  },
+  {
+    "key": "rivers",
+    "title": "Watercourses (Cours d'eau: primary and secondary)",
+    "publisher": "Administration de la gestion de l'eau",
+    "license": "Public Domain (CC0 1.0)",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source_url": "https://data.public.lu/en/datasets/cours-deau/",
+    "file_url": "https://download.data.public.lu/resources/cours-deau/20261111-020331/cours-deau.gpkg",
+    "format": "GeoPackage",
+    "published": "2026-11-11",
+    "used_for": "Used for the river filter, \"near a watercourse\" and the rivers on the map",
+    "role": "geography",
+    "count_text": "566 named watercourses · 2,331 km of lines"
+  },
+  {
+    "key": "natura",
+    "title": "Natura 2000 sites (Habitats directive and Birds directive zones)",
+    "publisher": "Ministère de l'Environnement, du Climat et de la Biodiversité",
+    "license": "Public Domain (CC0 1.0)",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source_url": "https://data.public.lu/en/datasets/natura-2000-zones-speciales-de-conservation-zones-habitats/",
+    "source_url_2": "https://data.public.lu/en/datasets/natura-2000-zones-de-protection-speciale-zones-oiseaux/",
+    "file_url": "https://download.data.public.lu/resources/natura-2000-zones-speciales-de-conservation-zones-habitats/20260216-134236/ludh-20250613.zip",
+    "format": "Shapefile",
+    "published": "2026-02-16",
+    "used_for": "Used for the protected area filter and the Natura 2000 sites on the map",
+    "role": "geography",
+    "count_text": "67 sites"
+  }
+]

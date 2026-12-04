@@ -1,0 +1,861 @@
+{
+ "source": "app/build_app.py",
+ "domain": {
+  "name": "LuxBiodiversity",
+  "classes": [
+   {
+    "name": "ConservationStatus",
+    "description": "Status of a taxon: from dynamicProperties and from checklists",
+    "derived": false,
+    "attributes": [
+     {
+      "name": "label",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "scheme",
+      "type": "StatusScheme",
+      "optional": false
+     },
+     {
+      "name": "category",
+      "type": "IucnCategory",
+      "optional": true
+     }
+    ]
+   },
+   {
+    "name": "Dataset",
+    "description": "Darwin Core Dataset, imported from occurrence.txt",
+    "derived": false,
+    "attributes": [
+     {
+      "name": "dataset_id",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "dataset_name",
+      "type": "str",
+      "optional": false
+     }
+    ]
+   },
+   {
+    "name": "DatasetSummary",
+    "description": "A dataset inside the archives, with its number of records. Derived from the occurrences; filled by app/fill_summaries.py.",
+    "derived": true,
+    "attributes": [
+     {
+      "name": "dataset_name",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "records",
+      "type": "int",
+      "optional": false
+     },
+     {
+      "name": "first_year",
+      "type": "int",
+      "optional": false
+     },
+     {
+      "name": "last_year",
+      "type": "int",
+      "optional": false
+     }
+    ]
+   },
+   {
+    "name": "Event",
+    "description": "Darwin Core Event, imported from occurrence.txt",
+    "derived": false,
+    "attributes": [
+     {
+      "name": "event_id",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "parent_event_id",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "event_date",
+      "type": "date",
+      "optional": false
+     },
+     {
+      "name": "verbatim_event_date",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "habitat",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "sampling_protocol",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "event_remarks",
+      "type": "str",
+      "optional": true
+     }
+    ]
+   },
+   {
+    "name": "KingdomSummary",
+    "description": "Records per kingdom. Derived from the occurrences; filled by app/fill_summaries.py.",
+    "derived": true,
+    "attributes": [
+     {
+      "name": "kingdom",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "records",
+      "type": "int",
+      "optional": false
+     },
+     {
+      "name": "taxa",
+      "type": "int",
+      "optional": false
+     }
+    ]
+   },
+   {
+    "name": "Location",
+    "description": "Darwin Core Location, imported from occurrence.txt",
+    "derived": false,
+    "attributes": [
+     {
+      "name": "locality",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "verbatim_locality",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "decimal_latitude",
+      "type": "float",
+      "optional": false
+     },
+     {
+      "name": "decimal_longitude",
+      "type": "float",
+      "optional": false
+     },
+     {
+      "name": "geodetic_datum",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "verbatim_coordinates",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "verbatim_coordinate_system",
+      "type": "VerbatimCoordinateSystem",
+      "optional": true
+     }
+    ]
+   },
+   {
+    "name": "MapCell",
+    "description": "Records in a square of about 2 km. Derived from the occurrences; filled by app/fill_summaries.py.",
+    "derived": true,
+    "attributes": [
+     {
+      "name": "label",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "latitude",
+      "type": "float",
+      "optional": false
+     },
+     {
+      "name": "longitude",
+      "type": "float",
+      "optional": false
+     },
+     {
+      "name": "records",
+      "type": "int",
+      "optional": false
+     },
+     {
+      "name": "threatened_records",
+      "type": "int",
+      "optional": false
+     },
+     {
+      "name": "invasive_records",
+      "type": "int",
+      "optional": false
+     }
+    ]
+   },
+   {
+    "name": "Multimedia",
+    "description": "Darwin Core Multimedia, imported from multimedia.txt",
+    "derived": false,
+    "attributes": [
+     {
+      "name": "multimedia_type",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "multimedia_format",
+      "type": "Format",
+      "optional": false
+     },
+     {
+      "name": "identifier",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "references",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "title",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "creator",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "publisher",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "multimedia_license",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "rights_holder",
+      "type": "str",
+      "optional": true
+     }
+    ]
+   },
+   {
+    "name": "Occurrence",
+    "description": "Darwin Core Occurrence, imported from occurrence.txt",
+    "derived": false,
+    "attributes": [
+     {
+      "name": "collection_id",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "basis_of_record",
+      "type": "BasisOfRecord",
+      "optional": false
+     },
+     {
+      "name": "dynamic_properties",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "occurrence_id",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "catalog_number",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "record_number",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "recorded_by",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "recorded_by_id",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "organism_quantity",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "organism_quantity_type",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "other_catalog_numbers",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "occurrence_remarks",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "preparations",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "associated_sequences",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "material_sample_id",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "identification_qualifier",
+      "type": "IdentificationQualifier",
+      "optional": true
+     },
+     {
+      "name": "type_status",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "identified_by",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "identified_by_id",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "identification_remarks",
+      "type": "str",
+      "optional": true
+     }
+    ]
+   },
+   {
+    "name": "SpeciesAtRisk",
+    "description": "A threatened, protected or invasive taxon with its number of records. Derived from the occurrences; filled by app/fill_summaries.py.",
+    "derived": true,
+    "attributes": [
+     {
+      "name": "scientific_name",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "kingdom",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "red_list_category",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "threatened",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "invasive",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "legally_protected",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "status",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "records",
+      "type": "int",
+      "optional": false
+     },
+     {
+      "name": "squares_occupied",
+      "type": "int",
+      "optional": false
+     },
+     {
+      "name": "individuals_counted",
+      "type": "int",
+      "optional": false
+     },
+     {
+      "name": "records_with_count",
+      "type": "int",
+      "optional": false
+     },
+     {
+      "name": "last_year",
+      "type": "int",
+      "optional": false
+     }
+    ]
+   },
+   {
+    "name": "Taxon",
+    "description": "Darwin Core Taxon, imported from occurrence.txt",
+    "derived": false,
+    "attributes": [
+     {
+      "name": "scientific_name",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "kingdom",
+      "type": "Kingdom",
+      "optional": true
+     },
+     {
+      "name": "phylum",
+      "type": "str",
+      "optional": true
+     },
+     {
+      "name": "taxon_rank",
+      "type": "TaxonRank",
+      "optional": true
+     }
+    ]
+   },
+   {
+    "name": "YearSummary",
+    "description": "Records per year. Derived from the occurrences; filled by app/fill_summaries.py.",
+    "derived": true,
+    "attributes": [
+     {
+      "name": "year",
+      "type": "str",
+      "optional": false
+     },
+     {
+      "name": "records",
+      "type": "int",
+      "optional": false
+     },
+     {
+      "name": "threatened_records",
+      "type": "int",
+      "optional": false
+     },
+     {
+      "name": "invasive_records",
+      "type": "int",
+      "optional": false
+     }
+    ]
+   }
+  ],
+  "enumerations": [
+   {
+    "name": "BasisOfRecord",
+    "literals": [
+     "HumanObservation",
+     "PreservedSpecimen"
+    ]
+   },
+   {
+    "name": "Format",
+    "literals": [
+     "application_octet_stream",
+     "image_gif",
+     "image_jpeg",
+     "image_png"
+    ]
+   },
+   {
+    "name": "IdentificationQualifier",
+    "literals": [
+     "Confirmation",
+     "Considered_Correct",
+     "Correct",
+     "Invalid",
+     "Observation",
+     "Original",
+     "Re_identification",
+     "Unconfirmed",
+     "Validation",
+     "cf",
+     "unknown"
+    ]
+   },
+   {
+    "name": "IucnCategory",
+    "literals": [
+     "CR",
+     "DD",
+     "EN",
+     "LC",
+     "NA",
+     "NE",
+     "NT",
+     "RE",
+     "VU"
+    ]
+   },
+   {
+    "name": "Kingdom",
+    "literals": [
+     "Animalia",
+     "Bacteria",
+     "Chromista",
+     "Fungi",
+     "Plantae",
+     "Protozoa",
+     "Viruses"
+    ]
+   },
+   {
+    "name": "StatusScheme",
+    "literals": [
+     "ActionPlan",
+     "BirdDirective",
+     "Invasive",
+     "LegalProtection",
+     "Other",
+     "RedList"
+    ]
+   },
+   {
+    "name": "TaxonRank",
+    "literals": [
+     "Family",
+     "Form",
+     "Genus",
+     "Kingdom",
+     "Order",
+     "Race",
+     "Section_Plants",
+     "Species",
+     "Species_Group",
+     "Species_Hybrid",
+     "Species_aggregate",
+     "Sub_Genus",
+     "Sub_Order",
+     "Sub_species",
+     "Variety",
+     "class_",
+     "phylum",
+     "subclass",
+     "subfamily"
+    ]
+   },
+   {
+    "name": "VerbatimCoordinateSystem",
+    "literals": [
+     "LTLN",
+     "LUGR",
+     "LUX",
+     "UTM"
+    ]
+   }
+  ],
+  "associations": [
+   {
+    "name": "Occurrence_Dataset",
+    "ends": [
+     {
+      "class": "Dataset",
+      "role": "dataset",
+      "multiplicity": "0..1"
+     },
+     {
+      "class": "Occurrence",
+      "role": "occurrences",
+      "multiplicity": "*"
+     }
+    ]
+   },
+   {
+    "name": "Occurrence_Event",
+    "ends": [
+     {
+      "class": "Event",
+      "role": "event",
+      "multiplicity": "0..1"
+     },
+     {
+      "class": "Occurrence",
+      "role": "occurrences",
+      "multiplicity": "*"
+     }
+    ]
+   },
+   {
+    "name": "Occurrence_Location",
+    "ends": [
+     {
+      "class": "Location",
+      "role": "location",
+      "multiplicity": "0..1"
+     },
+     {
+      "class": "Occurrence",
+      "role": "occurrences",
+      "multiplicity": "*"
+     }
+    ]
+   },
+   {
+    "name": "Occurrence_Multimedia",
+    "ends": [
+     {
+      "class": "Multimedia",
+      "role": "multimedias",
+      "multiplicity": "*"
+     },
+     {
+      "class": "Occurrence",
+      "role": "occurrence",
+      "multiplicity": "1"
+     }
+    ]
+   },
+   {
+    "name": "Occurrence_Taxon",
+    "ends": [
+     {
+      "class": "Occurrence",
+      "role": "occurrences",
+      "multiplicity": "*"
+     },
+     {
+      "class": "Taxon",
+      "role": "taxon",
+      "multiplicity": "0..1"
+     }
+    ]
+   },
+   {
+    "name": "Taxon_ConservationStatus",
+    "ends": [
+     {
+      "class": "ConservationStatus",
+      "role": "conservation_statuses",
+      "multiplicity": "*"
+     },
+     {
+      "class": "Taxon",
+      "role": "taxa",
+      "multiplicity": "*"
+     }
+    ]
+   }
+  ],
+  "constraints": [
+   {
+    "name": "Location_decimal_latitude_range",
+    "class": "Location",
+    "expression": "context Location inv decimal_latitude_range: self.decimal_latitude >= -90.0 and self.decimal_latitude <= 90.0"
+   },
+   {
+    "name": "Location_decimal_longitude_range",
+    "class": "Location",
+    "expression": "context Location inv decimal_longitude_range: self.decimal_longitude >= -180.0 and self.decimal_longitude <= 180.0"
+   }
+  ],
+  "counts": {
+   "classes": 12,
+   "core_classes": 7,
+   "derived_classes": 5,
+   "attributes": 81,
+   "associations": 6,
+   "enumerations": 8,
+   "literals": 62,
+   "constraints": 2
+  }
+ },
+ "gui": {
+  "name": "LuxSpeciesExplorer",
+  "screens": [
+   {
+    "name": "Home",
+    "route": "/",
+    "description": "Species Invader: what it is and how to use it",
+    "main": true,
+    "contains": [
+     "menu",
+     "hand-written page home.html",
+     "assistant panel"
+    ],
+    "embedded": true
+   },
+   {
+    "name": "Invader",
+    "route": "/introduce",
+    "description": "Species Invader",
+    "main": false,
+    "contains": [
+     "menu",
+     "hand-written page introduce.html",
+     "assistant panel"
+    ],
+    "embedded": true
+   },
+   {
+    "name": "About",
+    "route": "/about",
+    "description": "Where the data comes from",
+    "main": false,
+    "contains": [
+     "menu",
+     "hand-written page about.html",
+     "assistant panel"
+    ],
+    "embedded": true
+   },
+   {
+    "name": "Notebook",
+    "route": "/notebook",
+    "description": "What has been recorded, and what is at risk",
+    "main": false,
+    "contains": [
+     "menu",
+     "4 key figures",
+     "bar chart",
+     "line chart",
+     "table",
+     "assistant panel"
+    ],
+    "embedded": false
+   },
+   {
+    "name": "Explorer",
+    "route": "/explore",
+    "description": "Where species were recorded",
+    "main": false,
+    "contains": [
+     "menu",
+     "hand-written page index.html",
+     "assistant panel"
+    ],
+    "embedded": true
+   }
+  ],
+  "counts": {
+   "screens": 5,
+   "embedded_screens": 4,
+   "modelled_screens": 1
+  }
+ },
+ "agent": {
+  "name": "species_assistant",
+  "states": [
+   {
+    "name": "waiting",
+    "kind": "state",
+    "initial": true
+   },
+   {
+    "name": "assistant",
+    "kind": "reasoning",
+    "initial": false
+   }
+  ],
+  "tools": [
+   {
+    "name": "run_sql",
+    "description": "Run one read-only SQL SELECT on the species database (SQLite) and get the rows as JSON (at most 60 rows). Use it for every factual question."
+   },
+   {
+    "name": "make_chart",
+    "description": "Draw a bar, line or area chart from one SELECT, store it as a view for the page and return its marker and data."
+   },
+   {
+    "name": "make_map",
+    "description": "Draw a map of points (2 km squares) from one SELECT, store it as a view for the page and return its marker and a summary."
+   },
+   {
+    "name": "forecast",
+    "description": "Forecast a yearly series of records (or its share of all records) up to 10 years ahead with an 80% interval; store it as a chart and return the marker and numbers."
+   },
+   {
+    "name": "species_interactions",
+    "description": "What a species eats, what eats it, or its parasites, from published interactions (GloBI), matched to the species recorded in Luxembourg with their IUCN categories, presence and abundance; plus, for the raccoon and the raccoon dog, a field diet study (prey found in droppings or stomachs). relation is diet, predators or parasites."
+   },
+   {
+    "name": "impact_scenario",
+    "description": "What-if calculation: how many individuals of given prey species a hypothetical number of predators could take per year in Luxembourg, from where both are recorded and an assumed take rate (low and high). Returns ranges and assumptions."
+   },
+   {
+    "name": "introduction_assessment",
+    "description": "Run the Species Invader calculation for an EU-listed invasive species introduced at a point in Luxembourg: establishment indicator with its components, known prey recorded nearby, nearest existing record, competitors and predators."
+   },
+   {
+    "name": "typical_companions",
+    "description": "Typical companions of an EU-listed invasive species in Luxembourg: the species most tied to the 2 km squares where it is already recorded (indicator species analysis, IndVal with a permutation test). Co-occurrence, not impact."
+   }
+  ],
+  "skills": [
+   {
+    "name": "data_model",
+    "description": "Tables, columns, joins and values of the species database. Read before writing SQL."
+   },
+   {
+    "name": "charts_maps_forecasts",
+    "description": "How to draw charts and maps on the page, replace the page's charts and make forecasts; what each screen shows."
+   }
+  ],
+  "llm": {
+   "model": "gpt-6.2-sol",
+   "provider": "OpenAI",
+   "parameters": {
+    "api": "responses",
+    "reasoning_effort": "low"
+   }
+  },
+  "max_steps": 30,
+  "counts": {
+   "states": 2,
+   "tools": 8,
+   "skills": 2
+  }
+ }
+}

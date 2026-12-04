@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:8000
+        VITE_AGENT_URL: ws://localhost:8765
+        # JSON map keyed by agent name so each AgentComponent in the React app
+        # can connect to its own backing service. Quoted so the YAML parser
+        # treats it as a literal string, not an inline mapping.
+        VITE_AGENT_URLS: '{"species_assistant":"ws://localhost:8765" }'
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+      - species_assistant_agent
+    environment:
+      - VITE_API_URL=http://localhost:8000
+      - VITE_AGENT_URL=ws://localhost:8765
+      - 'VITE_AGENT_URLS={"species_assistant":"ws://localhost:8765" }'
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./data/LuxBiodiversity.db
+    volumes:
+      - sqlite_data:/app/data
+    depends_on:
+      - species_assistant_agent
+
+  species_assistant_agent:
+    build:
+      context: ./agents/species_assistant
+      dockerfile: Dockerfile
+    ports:
+      - "8765:8765"
+      - "5000:5000"
+    volumes:
+      - species_assistant_agent_data:/app/data
+      # The backend's database volume: db1 in this agent's config.yaml is
+      # /app/webapp_data/LuxBiodiversity.db, the file the backend serves.
+      - sqlite_data:/app/webapp_data
+    environment:
+      - PYTHONUNBUFFERED=1
+
+volumes:
+  sqlite_data:
+  species_assistant_agent_data:

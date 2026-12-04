@@ -1,0 +1,29 @@
+/* Tailwind v4: this single import IS the build step. Without it every
+   utility class in the generated pages is inert and the layout falls
+   back to browser defaults. */
+@import "tailwindcss";
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
+    monospace;
+}
+
+/* On a phone a navigation bar and its rows wrap instead of running off the side
+   (its fixed height is generated as a min-height). Layer base: any rule of the
+   design wins, so a design that handles narrow screens itself keeps its layout. */
+@layer base {
+  @media (max-width: 640px) {
+    nav, nav > * {
+      flex-wrap: wrap;
+    }
+  }
+}

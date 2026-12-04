@@ -1,0 +1,246 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1195 1072" width="1195" height="1072" role="img" aria-labelledby="cd-title cd-desc" font-family="'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif">
+<title id="cd-title">UML class diagram of the LuxBiodiversity domain model</title>
+<desc id="cd-desc">12 classes, 81 attributes, 6 associations and 8 enumerations. Core Darwin Core classes: ConservationStatus, Dataset, Event, Location, Multimedia, Occurrence, Taxon. Dataset (0..1) is linked to Occurrence (*). Event (0..1) is linked to Occurrence (*). Location (0..1) is linked to Occurrence (*). Multimedia (*) is linked to Occurrence (1). Occurrence (*) is linked to Taxon (0..1). ConservationStatus (*) is linked to Taxon (*). Derived summary classes, not linked to the others: DatasetSummary, KingdomSummary, MapCell, SpeciesAtRisk, YearSummary.</desc>
+<rect width="1195" height="1072" fill="#ffffff"/>
+<text x="20" y="24" font-size="12.5" font-weight="700" fill="#14211d">Darwin Core classes<tspan font-weight="400" fill="#55635d">  imported from the archives; a line is an association, with the role name and multiplicity at each end (* = many)</tspan></text>
+<line x1="575" y1="229" x2="665" y2="229" stroke="#7d9084" stroke-width="1.5"/>
+<text x="581" y="223" font-size="10.5" fill="#14211d">dataset <tspan font-weight="700">0..1</tspan></text>
+<text x="659" y="243" text-anchor="end" font-size="10.5" fill="#14211d">occurrences <tspan font-weight="700">*</tspan></text>
+<line x1="875" y1="139" x2="965" y2="139" stroke="#7d9084" stroke-width="1.5"/>
+<text x="881" y="133" font-size="10.5" fill="#14211d">occurrences <tspan font-weight="700">*</tspan></text>
+<text x="959" y="153" text-anchor="end" font-size="10.5" fill="#14211d">event <tspan font-weight="700">0..1</tspan></text>
+<line x1="875" y1="255" x2="965" y2="255" stroke="#7d9084" stroke-width="1.5"/>
+<text x="881" y="249" font-size="10.5" fill="#14211d">occurrences <tspan font-weight="700">*</tspan></text>
+<text x="959" y="269" text-anchor="end" font-size="10.5" fill="#14211d">location <tspan font-weight="700">0..1</tspan></text>
+<line x1="770" y1="274" x2="770" y2="340" stroke="#7d9084" stroke-width="1.5"/>
+<text x="763" y="289" text-anchor="end" font-size="10.5" fill="#14211d">occurrence <tspan font-weight="700">1</tspan></text>
+<text x="777" y="332" font-size="10.5" fill="#14211d">multimedias <tspan font-weight="700">*</tspan></text>
+<line x1="575" y1="112" x2="665" y2="112" stroke="#7d9084" stroke-width="1.5"/>
+<text x="581" y="106" font-size="10.5" fill="#14211d">taxon <tspan font-weight="700">0..1</tspan></text>
+<text x="659" y="126" text-anchor="end" font-size="10.5" fill="#14211d">occurrences <tspan font-weight="700">*</tspan></text>
+<line x1="230" y1="88" x2="365" y2="88" stroke="#7d9084" stroke-width="1.5"/>
+<text x="236" y="82" font-size="10.5" fill="#14211d">conservation_statuses <tspan font-weight="700">*</tspan></text>
+<text x="359" y="102" text-anchor="end" font-size="10.5" fill="#14211d">taxa <tspan font-weight="700">*</tspan></text>
+<g><rect x="20" y="40" width="210" height="96" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M23 40.5 H227 a2.5 2.5 0 0 1 2.5 2.5 V70 H20.5 V43 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#2f6b4f"/>
+<line x1="20" y1="70" x2="230" y2="70" stroke="#7d9084"/>
+<text x="125.0" y="60" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">ConservationStatus</text>
+<text x="29" y="87" font-size="11" fill="#14211d">label: str</text>
+<text x="29" y="105" font-size="11" fill="#14211d">scheme: StatusScheme</text>
+<text x="29" y="123" font-size="11" fill="#14211d">category: IucnCategory</text>
+</g>
+<g><rect x="365" y="190" width="210" height="78" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M368 190.5 H572 a2.5 2.5 0 0 1 2.5 2.5 V220 H365.5 V193 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#2f6b4f"/>
+<line x1="365" y1="220" x2="575" y2="220" stroke="#7d9084"/>
+<text x="470.0" y="210" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">Dataset</text>
+<text x="374" y="237" font-size="11" fill="#14211d">dataset_id: str</text>
+<text x="374" y="255" font-size="11" fill="#14211d">dataset_name: str</text>
+</g>
+<g><rect x="965" y="40" width="210" height="168" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M968 40.5 H1172 a2.5 2.5 0 0 1 2.5 2.5 V70 H965.5 V43 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#2f6b4f"/>
+<line x1="965" y1="70" x2="1175" y2="70" stroke="#7d9084"/>
+<text x="1070.0" y="60" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">Event</text>
+<text x="974" y="87" font-size="11" fill="#14211d">event_id: str</text>
+<text x="974" y="105" font-size="11" fill="#14211d">parent_event_id: str</text>
+<text x="974" y="123" font-size="11" fill="#14211d">event_date: date</text>
+<text x="974" y="141" font-size="11" fill="#14211d">verbatim_event_date: str</text>
+<text x="974" y="159" font-size="11" fill="#14211d">habitat: str</text>
+<text x="974" y="177" font-size="11" fill="#14211d">sampling_protocol: str</text>
+<text x="974" y="195" font-size="11" fill="#14211d">event_remarks: str</text>
+</g>
+<g><rect x="965" y="236" width="210" height="168" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M968 236.5 H1172 a2.5 2.5 0 0 1 2.5 2.5 V266 H965.5 V239 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#2f6b4f"/>
+<line x1="965" y1="266" x2="1175" y2="266" stroke="#7d9084"/>
+<text x="1070.0" y="256" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">Location</text>
+<text x="974" y="283" font-size="11" fill="#14211d">locality: str</text>
+<text x="974" y="301" font-size="11" fill="#14211d">verbatim_locality: str</text>
+<text x="974" y="319" font-size="11" fill="#14211d">decimal_latitude: float</text>
+<text x="974" y="337" font-size="11" fill="#14211d">decimal_longitude: float</text>
+<text x="974" y="355" font-size="11" fill="#14211d">geodetic_datum: str</text>
+<text x="974" y="373" font-size="11" fill="#14211d">verbatim_coordinates: str</text>
+<text x="974" y="391" font-size="11" fill="#14211d">verbatim_coordinate_system: Ver…</text>
+</g>
+<g><rect x="665" y="340" width="210" height="204" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M668 340.5 H872 a2.5 2.5 0 0 1 2.5 2.5 V370 H665.5 V343 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#2f6b4f"/>
+<line x1="665" y1="370" x2="875" y2="370" stroke="#7d9084"/>
+<text x="770.0" y="360" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">Multimedia</text>
+<text x="674" y="387" font-size="11" fill="#14211d">multimedia_type: str</text>
+<text x="674" y="405" font-size="11" fill="#14211d">multimedia_format: Format</text>
+<text x="674" y="423" font-size="11" fill="#14211d">identifier: str</text>
+<text x="674" y="441" font-size="11" fill="#14211d">references: str</text>
+<text x="674" y="459" font-size="11" fill="#14211d">title: str</text>
+<text x="674" y="477" font-size="11" fill="#14211d">creator: str</text>
+<text x="674" y="495" font-size="11" fill="#14211d">publisher: str</text>
+<text x="674" y="513" font-size="11" fill="#14211d">multimedia_license: str</text>
+<text x="674" y="531" font-size="11" fill="#14211d">rights_holder: str</text>
+</g>
+<g><rect x="665" y="70" width="210" height="204" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M668 70.5 H872 a2.5 2.5 0 0 1 2.5 2.5 V100 H665.5 V73 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#2f6b4f"/>
+<line x1="665" y1="100" x2="875" y2="100" stroke="#7d9084"/>
+<text x="770.0" y="90" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">Occurrence</text>
+<text x="674" y="117" font-size="11" fill="#14211d">collection_id: str</text>
+<text x="674" y="135" font-size="11" fill="#14211d">basis_of_record: BasisOfRecord</text>
+<text x="674" y="153" font-size="11" fill="#14211d">dynamic_properties: str</text>
+<text x="674" y="171" font-size="11" fill="#14211d">occurrence_id: str</text>
+<text x="674" y="189" font-size="11" fill="#14211d">catalog_number: str</text>
+<text x="674" y="207" font-size="11" fill="#14211d">record_number: str</text>
+<text x="674" y="225" font-size="11" fill="#14211d">recorded_by: str</text>
+<text x="674" y="243" font-size="11" fill="#14211d">recorded_by_id: str</text>
+<text x="674" y="261" font-size="11" fill="#55635d" font-style="italic">+ 12 more</text>
+</g>
+<g><rect x="365" y="40" width="210" height="114" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M368 40.5 H572 a2.5 2.5 0 0 1 2.5 2.5 V70 H365.5 V43 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#2f6b4f"/>
+<line x1="365" y1="70" x2="575" y2="70" stroke="#7d9084"/>
+<text x="470.0" y="60" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">Taxon</text>
+<text x="374" y="87" font-size="11" fill="#14211d">scientific_name: str</text>
+<text x="374" y="105" font-size="11" fill="#14211d">kingdom: Kingdom</text>
+<text x="374" y="123" font-size="11" fill="#14211d">phylum: str</text>
+<text x="374" y="141" font-size="11" fill="#14211d">taxon_rank: TaxonRank</text>
+</g>
+<text x="20" y="576" font-size="12.5" font-weight="700" fill="#14211d">Enumerations<tspan font-weight="400" fill="#55635d">  the allowed values of an attribute, read from the data</tspan></text>
+<g><rect x="20.0" y="588" width="133.9" height="84" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M23.0 588.5 H150.9 a2.5 2.5 0 0 1 2.5 2.5 V628 H20.5 V591 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#ffffff"/>
+<line x1="20.0" y1="628" x2="153.9" y2="628" stroke="#7d9084"/>
+<text x="86.95" y="603" text-anchor="middle" font-size="10" fill="#55635d">«enumeration»</text>
+<text x="86.95" y="619" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14211d">BasisOfRecord</text>
+<text x="29.0" y="645" font-size="11" fill="#14211d">HumanObservation</text>
+<text x="29.0" y="661" font-size="11" fill="#14211d">PreservedSpecimen</text>
+</g>
+<g><rect x="165.9" y="588" width="133.9" height="116" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M168.9 588.5 H296.8 a2.5 2.5 0 0 1 2.5 2.5 V628 H166.4 V591 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#ffffff"/>
+<line x1="165.9" y1="628" x2="299.8" y2="628" stroke="#7d9084"/>
+<text x="232.85000000000002" y="603" text-anchor="middle" font-size="10" fill="#55635d">«enumeration»</text>
+<text x="232.85000000000002" y="619" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14211d">Format</text>
+<text x="174.9" y="645" font-size="11" fill="#14211d">application_octet_…</text>
+<text x="174.9" y="661" font-size="11" fill="#14211d">image_gif</text>
+<text x="174.9" y="677" font-size="11" fill="#14211d">image_jpeg</text>
+<text x="174.9" y="693" font-size="11" fill="#14211d">image_png</text>
+</g>
+<g><rect x="311.8" y="588" width="133.9" height="164" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M314.8 588.5 H442.70000000000005 a2.5 2.5 0 0 1 2.5 2.5 V628 H312.3 V591 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#ffffff"/>
+<line x1="311.8" y1="628" x2="445.70000000000005" y2="628" stroke="#7d9084"/>
+<text x="378.75" y="603" text-anchor="middle" font-size="10" fill="#55635d">«enumeration»</text>
+<text x="378.75" y="619" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14211d">IdentificationQua…</text>
+<text x="320.8" y="645" font-size="11" fill="#14211d">Confirmation</text>
+<text x="320.8" y="661" font-size="11" fill="#14211d">Considered_Correct</text>
+<text x="320.8" y="677" font-size="11" fill="#14211d">Correct</text>
+<text x="320.8" y="693" font-size="11" fill="#14211d">Invalid</text>
+<text x="320.8" y="709" font-size="11" fill="#14211d">Observation</text>
+<text x="320.8" y="725" font-size="11" fill="#14211d">Original</text>
+<text x="320.8" y="741" font-size="11" fill="#55635d" font-style="italic">+ 5 more</text>
+</g>
+<g><rect x="457.6" y="588" width="133.9" height="164" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M460.6 588.5 H588.5 a2.5 2.5 0 0 1 2.5 2.5 V628 H458.1 V591 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#ffffff"/>
+<line x1="457.6" y1="628" x2="591.5" y2="628" stroke="#7d9084"/>
+<text x="524.5500000000001" y="603" text-anchor="middle" font-size="10" fill="#55635d">«enumeration»</text>
+<text x="524.5500000000001" y="619" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14211d">IucnCategory</text>
+<text x="466.6" y="645" font-size="11" fill="#14211d">CR</text>
+<text x="466.6" y="661" font-size="11" fill="#14211d">DD</text>
+<text x="466.6" y="677" font-size="11" fill="#14211d">EN</text>
+<text x="466.6" y="693" font-size="11" fill="#14211d">LC</text>
+<text x="466.6" y="709" font-size="11" fill="#14211d">NA</text>
+<text x="466.6" y="725" font-size="11" fill="#14211d">NE</text>
+<text x="466.6" y="741" font-size="11" fill="#55635d" font-style="italic">+ 3 more</text>
+</g>
+<g><rect x="603.5" y="588" width="133.9" height="164" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M606.5 588.5 H734.4 a2.5 2.5 0 0 1 2.5 2.5 V628 H604.0 V591 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#ffffff"/>
+<line x1="603.5" y1="628" x2="737.4" y2="628" stroke="#7d9084"/>
+<text x="670.45" y="603" text-anchor="middle" font-size="10" fill="#55635d">«enumeration»</text>
+<text x="670.45" y="619" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14211d">Kingdom</text>
+<text x="612.5" y="645" font-size="11" fill="#14211d">Animalia</text>
+<text x="612.5" y="661" font-size="11" fill="#14211d">Bacteria</text>
+<text x="612.5" y="677" font-size="11" fill="#14211d">Chromista</text>
+<text x="612.5" y="693" font-size="11" fill="#14211d">Fungi</text>
+<text x="612.5" y="709" font-size="11" fill="#14211d">Plantae</text>
+<text x="612.5" y="725" font-size="11" fill="#14211d">Protozoa</text>
+<text x="612.5" y="741" font-size="11" fill="#14211d">Viruses</text>
+</g>
+<g><rect x="749.4" y="588" width="133.9" height="148" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M752.4 588.5 H880.3 a2.5 2.5 0 0 1 2.5 2.5 V628 H749.9 V591 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#ffffff"/>
+<line x1="749.4" y1="628" x2="883.3" y2="628" stroke="#7d9084"/>
+<text x="816.35" y="603" text-anchor="middle" font-size="10" fill="#55635d">«enumeration»</text>
+<text x="816.35" y="619" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14211d">StatusScheme</text>
+<text x="758.4" y="645" font-size="11" fill="#14211d">ActionPlan</text>
+<text x="758.4" y="661" font-size="11" fill="#14211d">BirdDirective</text>
+<text x="758.4" y="677" font-size="11" fill="#14211d">Invasive</text>
+<text x="758.4" y="693" font-size="11" fill="#14211d">LegalProtection</text>
+<text x="758.4" y="709" font-size="11" fill="#14211d">Other</text>
+<text x="758.4" y="725" font-size="11" fill="#14211d">RedList</text>
+</g>
+<g><rect x="895.2" y="588" width="133.9" height="164" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M898.2 588.5 H1026.1000000000001 a2.5 2.5 0 0 1 2.5 2.5 V628 H895.7 V591 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#ffffff"/>
+<line x1="895.2" y1="628" x2="1029.1000000000001" y2="628" stroke="#7d9084"/>
+<text x="962.1500000000001" y="603" text-anchor="middle" font-size="10" fill="#55635d">«enumeration»</text>
+<text x="962.1500000000001" y="619" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14211d">TaxonRank</text>
+<text x="904.2" y="645" font-size="11" fill="#14211d">Family</text>
+<text x="904.2" y="661" font-size="11" fill="#14211d">Form</text>
+<text x="904.2" y="677" font-size="11" fill="#14211d">Genus</text>
+<text x="904.2" y="693" font-size="11" fill="#14211d">Kingdom</text>
+<text x="904.2" y="709" font-size="11" fill="#14211d">Order</text>
+<text x="904.2" y="725" font-size="11" fill="#14211d">Race</text>
+<text x="904.2" y="741" font-size="11" fill="#55635d" font-style="italic">+ 13 more</text>
+</g>
+<g><rect x="1041.1" y="588" width="133.9" height="116" rx="3" fill="#ffffff" stroke="#7d9084"/>
+<path d="M1044.1 588.5 H1172.0 a2.5 2.5 0 0 1 2.5 2.5 V628 H1041.6 V591 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#ffffff"/>
+<line x1="1041.1" y1="628" x2="1175.0" y2="628" stroke="#7d9084"/>
+<text x="1108.05" y="603" text-anchor="middle" font-size="10" fill="#55635d">«enumeration»</text>
+<text x="1108.05" y="619" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14211d">VerbatimCoordinat…</text>
+<text x="1050.1" y="645" font-size="11" fill="#14211d">LTLN</text>
+<text x="1050.1" y="661" font-size="11" fill="#14211d">LUGR</text>
+<text x="1050.1" y="677" font-size="11" fill="#14211d">LUX</text>
+<text x="1050.1" y="693" font-size="11" fill="#14211d">UTM</text>
+</g>
+<rect x="20" y="786" width="1155" height="266" rx="4" fill="#e8ede7" fill-opacity="0.55" stroke="#c9d3cb" stroke-dasharray="5 4"/>
+<text x="40" y="810" font-size="12.5" font-weight="700" fill="#14211d">Derived tables<tspan font-weight="400" fill="#55635d">  summary classes added for the screens and the assistant; computed from the occurrences, not imported</tspan></text>
+<g><rect x="40" y="826" width="210" height="114" rx="3" fill="#ffffff" stroke="#c9d3cb"/>
+<path d="M43 826.5 H247 a2.5 2.5 0 0 1 2.5 2.5 V856 H40.5 V829 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#dbe8df"/>
+<line x1="40" y1="856" x2="250" y2="856" stroke="#c9d3cb"/>
+<text x="145.0" y="846" text-anchor="middle" font-size="13.5" font-weight="700" fill="#14211d">DatasetSummary</text>
+<text x="49" y="873" font-size="11" fill="#14211d">dataset_name: str</text>
+<text x="49" y="891" font-size="11" fill="#14211d">records: int</text>
+<text x="49" y="909" font-size="11" fill="#14211d">first_year: int</text>
+<text x="49" y="927" font-size="11" fill="#14211d">last_year: int</text>
+</g>
+<g><rect x="266" y="826" width="210" height="96" rx="3" fill="#ffffff" stroke="#c9d3cb"/>
+<path d="M269 826.5 H473 a2.5 2.5 0 0 1 2.5 2.5 V856 H266.5 V829 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#dbe8df"/>
+<line x1="266" y1="856" x2="476" y2="856" stroke="#c9d3cb"/>
+<text x="371.0" y="846" text-anchor="middle" font-size="13.5" font-weight="700" fill="#14211d">KingdomSummary</text>
+<text x="275" y="873" font-size="11" fill="#14211d">kingdom: str</text>
+<text x="275" y="891" font-size="11" fill="#14211d">records: int</text>
+<text x="275" y="909" font-size="11" fill="#14211d">taxa: int</text>
+</g>
+<g><rect x="492" y="826" width="210" height="150" rx="3" fill="#ffffff" stroke="#c9d3cb"/>
+<path d="M495 826.5 H699 a2.5 2.5 0 0 1 2.5 2.5 V856 H492.5 V829 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#dbe8df"/>
+<line x1="492" y1="856" x2="702" y2="856" stroke="#c9d3cb"/>
+<text x="597.0" y="846" text-anchor="middle" font-size="13.5" font-weight="700" fill="#14211d">MapCell</text>
+<text x="501" y="873" font-size="11" fill="#14211d">label: str</text>
+<text x="501" y="891" font-size="11" fill="#14211d">latitude: float</text>
+<text x="501" y="909" font-size="11" fill="#14211d">longitude: float</text>
+<text x="501" y="927" font-size="11" fill="#14211d">records: int</text>
+<text x="501" y="945" font-size="11" fill="#14211d">threatened_records: int</text>
+<text x="501" y="963" font-size="11" fill="#14211d">invasive_records: int</text>
+</g>
+<g><rect x="719" y="826" width="210" height="204" rx="3" fill="#ffffff" stroke="#c9d3cb"/>
+<path d="M722 826.5 H926 a2.5 2.5 0 0 1 2.5 2.5 V856 H719.5 V829 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#dbe8df"/>
+<line x1="719" y1="856" x2="929" y2="856" stroke="#c9d3cb"/>
+<text x="824.0" y="846" text-anchor="middle" font-size="13.5" font-weight="700" fill="#14211d">SpeciesAtRisk</text>
+<text x="728" y="873" font-size="11" fill="#14211d">scientific_name: str</text>
+<text x="728" y="891" font-size="11" fill="#14211d">kingdom: str</text>
+<text x="728" y="909" font-size="11" fill="#14211d">red_list_category: str</text>
+<text x="728" y="927" font-size="11" fill="#14211d">threatened: str</text>
+<text x="728" y="945" font-size="11" fill="#14211d">invasive: str</text>
+<text x="728" y="963" font-size="11" fill="#14211d">legally_protected: str</text>
+<text x="728" y="981" font-size="11" fill="#14211d">status: str</text>
+<text x="728" y="999" font-size="11" fill="#14211d">records: int</text>
+<text x="728" y="1017" font-size="11" fill="#55635d" font-style="italic">+ 4 more</text>
+</g>
+<g><rect x="945" y="826" width="210" height="114" rx="3" fill="#ffffff" stroke="#c9d3cb"/>
+<path d="M948 826.5 H1152 a2.5 2.5 0 0 1 2.5 2.5 V856 H945.5 V829 a2.5 2.5 0 0 1 2.5 -2.5 Z" fill="#dbe8df"/>
+<line x1="945" y1="856" x2="1155" y2="856" stroke="#c9d3cb"/>
+<text x="1050.0" y="846" text-anchor="middle" font-size="13.5" font-weight="700" fill="#14211d">YearSummary</text>
+<text x="954" y="873" font-size="11" fill="#14211d">year: str</text>
+<text x="954" y="891" font-size="11" fill="#14211d">records: int</text>
+<text x="954" y="909" font-size="11" fill="#14211d">threatened_records: int</text>
+<text x="954" y="927" font-size="11" fill="#14211d">invasive_records: int</text>
+</g>
+</svg>

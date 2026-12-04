@@ -1,0 +1,2317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="appbar.js?v=12041316"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Species Invader</title>
+<meta name="description" content="Drop an EU-listed invasive species on the map of Luxembourg and see what it would find there.">
+<meta name="theme-color" content="#14211d">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<script>
+  // Embedded in the app (an iframe on its first screen): no top bar of our own, links leave through the top window.
+  if (new URLSearchParams(location.search).get("embed") === "1") document.documentElement.classList.add("embed");
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,500;1,400;1,500&family=Public+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="squares.js?v=12041316"></script>
+<style>
+  :root {
+    --ink: #14211d; --muted: #55635d; --ground: #e8ede7; --sheet: #ffffff; --line: #c9d3cb; --control: #75847b;
+    --hover: #f3f6f3; --track: #e3e9e4;
+    --moss: #2f6b4f; --moss-soft: #dbe8df; --rowan: #b3261e; --rowan-soft: #f6e1df;
+    --amber: #8f5c0e; --amber-soft: #f5e8d3;       /* #a86a12 darkened for text: 5.7:1 on white */
+    --water: #1f78c8; --water-strong: #0b5cad;      /* rivers: idle and highlighted */
+    --ui: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --species: "Newsreader", Georgia, "Times New Roman", serif;
+    --bar: 56px;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+    --left: clamp(240px, 22vw, 360px); --right: clamp(300px, 31vw, 520px);
+  }
+  html.embed { --bar: 0px; }
+  html.embed header.bar { display: none; }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--ground); color: var(--ink); font-family: var(--ui); font-size: 14px; line-height: 1.45;
+         -webkit-font-smoothing: antialiased; text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }
+  ::selection { background: var(--moss-soft); color: var(--ink); }
+  a { color: var(--moss); text-underline-offset: 2px; }
+  a:hover { color: var(--ink); }
+  button, input, select { font: inherit; color: inherit; }
+  button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid var(--moss); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .sci { font-family: var(--species); font-style: italic; font-weight: 400; }
+  .muted { color: var(--muted); }
+  .num { font-variant-numeric: tabular-nums; }
+  .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+                     clip-path: inset(50%); white-space: nowrap; margin: -1px; padding: 0; border: 0; }
+
+  /* skip links: hidden until focused */
+  .skip { position: fixed; left: var(--s2); top: var(--s2); z-index: 5000; transform: translateY(-200%);
+          background: var(--sheet); color: var(--ink); border: 2px solid var(--moss); border-radius: 4px;
+          padding: var(--s2) var(--s3); font-weight: 600; text-decoration: none; }
+  .skip:focus { transform: none; }
+
+  /* top bar, as in the app */
+  header.bar { position: sticky; top: 0; z-index: 1500; min-height: var(--bar); display: flex; align-items: center; gap: var(--s5);
+               padding: 0 var(--s5); background: var(--ink); color: #fff; }
+  header.bar .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.01em; white-space: nowrap; }
+  header.bar .brand img { display: block; width: 28px; height: 28px; }
+  header.bar nav { margin-left: auto; }
+  header.bar nav ul { list-style: none; display: flex; gap: var(--s1); margin: 0; padding: 0; }
+  header.bar nav a { display: block; color: #d5ded8; text-decoration: none; padding: 8px 12px; border-radius: 4px; font-weight: 500; white-space: nowrap; }
+  header.bar nav a:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+  header.bar a:focus-visible { outline-color: #fff; }
+
+  /* three columns: species, map, findings */
+  /* three columns, each resizable by dragging the bars between them: they never stack on a laptop */
+  main { display: grid; grid-template-columns: var(--left) auto minmax(0, 1fr) auto var(--right);
+         height: calc(100vh - var(--bar)); height: calc(100dvh - var(--bar)); }
+  .resizer { width: 7px; cursor: col-resize; background: var(--sheet); border-left: 1px solid var(--line);
+             border-right: 1px solid var(--line); touch-action: none; position: relative; }
+  .resizer::after { content: ""; position: absolute; left: 2px; top: 50%; width: 1px; height: 28px; margin-top: -14px;
+                    border-left: 1px solid var(--muted); border-right: 1px solid var(--muted); opacity: .5; }
+  .resizer:hover, .resizer.dragging, .resizer:focus-visible { background: var(--moss-soft); }
+  .resizer:focus-visible { outline: 2px solid var(--moss); outline-offset: -2px; }
+  body.resizing { cursor: col-resize; user-select: none; }
+  body.resizing #map, body.resizing iframe { pointer-events: none; }
+  .col { position: relative; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #b9c6bd transparent; }
+  .col:focus { outline: none; }
+  #picker { padding: var(--s5) var(--s4) var(--s5); }
+  /* the species column folds to a narrow strip, as the assistant panel on the right does */
+  .picker-top { display: flex; align-items: flex-start; gap: 8px; }
+  .picker-top .filters-toggle { flex: 1; min-width: 0; }
+  .side-icon { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: none;
+               border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; padding: 0; }
+  .side-icon:hover { background: var(--moss-soft); }
+  .side-icon:focus-visible { outline: 2px solid var(--moss); outline-offset: 1px; }
+  .side-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .side-open { display: none; }
+  #picker.collapsed { padding: 0; overflow: hidden; }
+  #picker.collapsed > :not(.side-open) { display: none !important; }
+  #picker.collapsed > .side-open { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
+               gap: 14px; width: 100%; min-height: 100%; padding: 12px 0 18px; cursor: pointer; font-size: 14px; font-weight: 600;
+               color: var(--ink); background: #fff; }
+  #picker.collapsed > .side-open:hover { background: var(--ground, #e8ede7); }
+  #picker.collapsed > .side-open:focus-visible { outline: 2px solid var(--moss); outline-offset: -2px; }
+  .side-open .side-icon { pointer-events: none; }
+  .side-open .side-label { writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: .01em; }
+  main.left-collapsed #resize-left { visibility: hidden; width: 0; border: 0; }     /* keeps its grid cell */
+  #findings { padding: var(--s5) var(--s5) var(--s6); }
+  #stage { position: relative; display: flex; flex-direction: column; min-width: 0; }
+
+  h1 { font-size: 24px; letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 var(--s1); text-wrap: balance; }
+  h2, h3, h4 { text-wrap: balance; }
+  p { margin: 0 0 var(--s2); }
+  .sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: 4px; padding: var(--s4); margin-bottom: var(--s3); }
+
+  /* map filters in the left column, folded behind one button as on the Explorer page */
+  .filters-toggle { all: unset; box-sizing: border-box; width: 100%; padding: 8px 12px; cursor: pointer; display: flex;
+                    align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 4px; font-weight: 600;
+                    font-size: 13px; background: #fff; margin-bottom: var(--s4); }
+  .filters-toggle:hover { background: var(--moss-soft); }
+  .filters-toggle:focus-visible { outline: 2px solid var(--moss); outline-offset: 2px; }
+  .filters-toggle[aria-expanded="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; background: var(--moss-soft); margin-bottom: 0; }
+  .filters-toggle .active { font-weight: 500; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--moss); color: #fff;
+                            min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .filters-toggle .active:empty, .filters-toggle[aria-expanded="true"] .active { display: none; }
+  .filters-toggle .chevron { margin-left: auto; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--muted);
+                             border-bottom: 2px solid var(--muted); transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+  .filters-toggle[aria-expanded="true"] .chevron { transform: translateY(2px) rotate(-135deg); }
+  .filters-panel { display: grid; gap: var(--s3); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 4px 4px;
+                   padding: var(--s3) 12px 12px; margin-bottom: var(--s4); background: var(--sheet); }
+  .filters-panel .field-label { display: flex; align-items: center; gap: 4px; }
+  .filters-panel .field-label b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .filters-panel #area-clear { justify-self: start; }
+
+  /* species picker */
+  .filters { display: grid; gap: var(--s3); }
+  .field-label { display: block; font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: var(--s1); }
+  input[type=search], select { width: 100%; height: 38px; padding: 0 10px; border: 1px solid var(--control); border-radius: 4px; background: #fff; }
+  input[type=search]::placeholder { color: var(--muted); opacity: 1; }
+  .segments { display: flex; border: 1px solid var(--control); border-radius: 4px; overflow: hidden; background: #fff; }
+  .segments button { flex: 1 1 0; min-width: 0; min-height: 36px; border: 0; background: none; padding: 6px 4px; cursor: pointer; font-size: 13px; color: var(--muted); line-height: 1.2; }
+  .segments button + button { border-left: 1px solid var(--control); }
+  .segments button:hover { color: var(--ink); background: var(--hover); }
+  .segments button[aria-pressed=true] { background: var(--ink); color: #fff; font-weight: 600; }
+  .segments button:focus-visible { outline-offset: -4px; outline-color: var(--moss); box-shadow: inset 0 0 0 4px #fff; }
+  .count-line { display: flex; align-items: center; gap: 2px; font-size: 13px; color: var(--muted); margin: var(--s4) 0 var(--s2); min-height: 24px; }
+
+  ul.tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s3); align-items: start; width: 100%;
+          text-align: left; background: var(--sheet); border: 1px solid var(--line); border-radius: 4px;
+          padding: var(--s3) var(--s3) var(--s3) var(--s4); cursor: grab; }
+  .tile:hover { border-color: var(--control); }
+  .tile:active { cursor: grabbing; }
+  .tile > .text { min-width: 0; display: block; }
+  .tile .common { display: block; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
+  .tile .sci { display: block; font-size: 15px; color: var(--muted); line-height: 1.3; }
+  .tile .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+  .tile .thumb-space { width: 56px; height: 56px; }
+  ul.tiles > li.with-photo, ul.list > li.with-photo { position: relative; }
+  .tile-thumb, .row-thumb { position: absolute; display: block; object-fit: cover; border-radius: 3px; background: var(--ground); }
+  a.photo-link:has(.tile-thumb) { position: absolute; top: 13px; right: 13px; width: 56px; height: 56px; }
+  a.photo-link:has(.row-thumb) { position: absolute; top: 50%; right: var(--s1); width: 40px; height: 40px; margin-top: -20px; }
+  a.photo-link:has(.tile-thumb) img, a.photo-link:has(.row-thumb) img { position: static; width: 100%; height: 100%; }
+  a.photo-link { display: block; border-radius: 3px; line-height: 0; }
+  a.photo-link:hover img { outline: 2px solid var(--moss); outline-offset: 1px; }
+  a.photo-link:focus-visible { outline: 2px solid var(--moss); outline-offset: 2px; }
+  .tile[aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); cursor: grab; }
+  .tile.dragging { opacity: .45; }
+
+  /* map and its drop target */
+  #map-wrap { position: relative; flex: 1 1 auto; min-height: 0; scroll-margin-top: var(--bar); }
+  #map { position: absolute; inset: 0; background: #dfe6df; }
+  #map:focus-visible { outline: none; }
+  #map-wrap::after { content: ""; position: absolute; inset: 0; z-index: 950; pointer-events: none; border: 0 solid transparent; }
+  #map-wrap:has(#map:focus-visible)::after { border: 3px solid var(--moss); }
+  #map-wrap.armed::after { inset: 8px; border: 2px dashed var(--moss); border-radius: 4px; }
+  #map-wrap.over::after { inset: 0; border: 4px solid var(--moss); border-radius: 0; background: rgba(47, 107, 79, .10); }
+  #drop-hint { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 1000; pointer-events: none;
+               background: var(--ink); color: #fff; padding: var(--s2) 14px; border-radius: 4px; font-weight: 600; white-space: nowrap;
+               max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+  #map-wrap.over #drop-hint { background: var(--moss); }
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; z-index: 900;
+               pointer-events: none; border: 2px solid var(--ink); border-radius: 50%; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
+  #crosshair::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+               background: var(--ink); border-radius: 50%; }
+  #map-notice { position: absolute; left: var(--s3); right: var(--s3); bottom: var(--s3); z-index: 1000; background: var(--sheet);
+                border: 1px solid var(--rowan); border-radius: 4px; padding: 10px var(--s3); color: var(--ink); }
+  #map-notice::before { content: "Not placed: "; font-weight: 700; color: var(--rowan); }
+  .drop-pin { position: relative; }
+  .drop-pin .dot { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%;
+                   background: var(--ink); border: 3px solid #fff; outline: 1px solid var(--ink); }
+  .drop-pin .ring { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%;
+                    border: 2px solid var(--moss); opacity: 0; }
+  .drop-pin.landed .ring { animation: land 700ms cubic-bezier(.16, 1, .3, 1) 1; }
+  .drop-pin .tag { position: absolute; left: 14px; top: -12px; background: var(--ink); color: #fff; padding: 2px 8px;
+                   border-radius: 3px; font: 600 12.5px var(--ui); white-space: nowrap; }
+  @keyframes land { 0% { transform: scale(4); opacity: .9; } 100% { transform: scale(1); opacity: 0; } }
+  .near-label { background: var(--sheet); border: 1px solid var(--control); border-radius: 3px; box-shadow: none;
+                font: 600 12.5px var(--ui); color: var(--ink); padding: 2px 6px; }
+  .near-label::before { display: none; }
+  .record-card { font: 14px/1.4 'Public Sans', system-ui, sans-serif; color: #14211d; min-width: 200px; }
+  .record-card p { margin: 0 0 4px; }
+  .record-card .rc-title { font-weight: 600; margin-bottom: 6px; }
+  .record-card .rc-note { color: #4a5a53; font-size: 12px; margin-top: 6px; }
+  .record-card a { color: #2f6b4f; font-weight: 600; }
+  .leaflet-popup-content-wrapper { border-radius: 4px; box-shadow: none; border: 1px solid #c9d3cb; }
+  .leaflet-container { font-family: var(--ui); }
+  .leaflet-bar a { color: var(--ink); }
+  .leaflet-bar a:focus-visible { outline: 2px solid var(--moss); outline-offset: 0; position: relative; z-index: 1; }
+  .leaflet-control-attribution a { color: #2a5f46; }
+
+  /* the map's key and layers, top right (as on the Explorer page) */
+  fieldset.map-layers { margin: 0; padding: 8px 12px 10px; min-width: 170px; max-width: 240px; display: flex; flex-direction: column; gap: 6px;
+                        background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 2px 10px rgba(20, 33, 29, .15);
+                        font: 13px/1.35 var(--ui); color: var(--ink); }
+  fieldset.map-layers legend { float: left; width: 100%; font-size: 11px; font-weight: 600; text-transform: uppercase;
+                               letter-spacing: .04em; color: var(--muted); padding: 0; margin-bottom: 2px; }
+  .map-layers .layers-head { display: flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; text-transform: uppercase;
+                             letter-spacing: .04em; color: var(--muted); }
+  .map-layers .key-row { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+  .map-layers .key-row:not([hidden]) ~ .layers-head { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
+  .map-layers label.check { margin: 0; padding: 2px 4px; border-radius: 4px; }
+  .map-layers label.check:hover { background: var(--moss-soft); }
+  .map-layers .swatch { width: 18px; height: 0; margin: 0; background: none; border-radius: 0; border-top: 2px solid #7a7a7a; }
+  .map-layers .swatch.rivers { border-top: 3px solid var(--water); }
+  .map-layers .swatch.natura { height: 12px; border: 1px dashed #6b3f17; background: rgba(139, 90, 43, .2); border-radius: 1px; }
+  .sq-legend { display: grid; gap: 3px; padding: 0 4px; }
+  .sq-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .sq-row i { flex: none; width: 16px; height: 12px; border: 1px solid; border-radius: 1px; }
+  .map-layers #key-squares-text { font-weight: 600; }
+  .key-square { flex: none; width: 14px; height: 14px; background: rgba(47, 107, 79, .65); border: 1px solid var(--moss); }
+  .key-dot { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #1d5fd1; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgba(20, 33, 29, .35); }
+  /* the species selected in a list: what the dots are, and the way back, at the bottom of the map */
+  #viewing { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center;
+             flex-wrap: wrap; justify-content: center; gap: 6px 10px; width: max-content; max-width: calc(100% - 24px);
+             padding: 6px 6px 6px 14px; background: var(--ink); color: #fff; border-radius: 22px;
+             box-shadow: 0 4px 16px rgba(20, 33, 29, .35); font-size: 13.5px; }
+  #viewing #viewing-text { flex: 1 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #viewing .key-dot { margin-right: -4px; }
+  #viewing .sci { font-size: 15px; }
+  #view-back { flex: none; border: 0; border-radius: 999px; background: #fff; color: var(--ink); font-weight: 700; padding: 8px 16px;
+               cursor: pointer; white-space: nowrap; box-shadow: inset 0 0 0 2px var(--moss); }
+  #view-back::before { content: "← "; }
+  #view-back:hover { background: var(--moss-soft); }
+  #view-back:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+  /* geography: hover label on the map, area fields, layer swatches */
+  #geo-hover { position: absolute; left: 0; top: 0; z-index: 1000; pointer-events: none; max-width: min(280px, 70%);
+               background: var(--sheet); border: 1px solid var(--control); border-radius: 3px; padding: 3px 8px;
+               font: 600 12.5px/1.35 var(--ui); color: var(--ink); }
+  #geo-hover span { display: block; }
+  #geo-hover span + span { font-weight: 400; color: var(--muted); }
+  .geo-field input { height: 34px; }
+  .geo-field input.unknown { border-color: var(--rowan); box-shadow: inset 0 0 0 1px var(--rowan); }
+  .swatch { display: inline-block; width: 16px; height: 0; border-top: 2px solid #7a7a7a; }
+  .swatch.rivers { border-top: 3px solid var(--water); }
+  .swatch.natura { height: 12px; border: 1px dashed #6b3f17; background: rgba(139, 90, 43, .2); border-radius: 1px; }
+  .geo-note { margin: 0; font-size: 13px; color: var(--ink); }
+  .landing { display: block; margin: 0; padding: var(--s2) 0 0; border-top: 1px solid var(--line); font-size: 13px; text-wrap: pretty; }
+  .landing .info { vertical-align: middle; }
+  .landing .water { color: var(--water-strong); font-weight: 600; }
+
+  .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 24px; color: var(--ink); }
+  .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--moss); }
+  input[type=range] { width: 100%; height: 24px; margin: 0; accent-color: var(--moss); cursor: pointer; }
+  .in-short { margin: 12px 0 4px; padding: 14px 16px; background: #fff; border: 1px solid var(--line, #c9d3cb); border-left: 4px solid #2f6b4f; border-radius: 4px; }
+  .maybe-n { color: var(--muted, #4a5a53); font-weight: 400; }
+  .flat-counts { color: var(--muted, #4a5a53); font-size: 13px; padding: 4px 0; }
+  .in-short h4 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+  .in-short ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+  .in-short li { line-height: 1.45; }
+  .in-short li .sci, .in-short li span { display: inline !important; font-size: inherit !important; margin: 0 !important; }
+  .in-short .caveat { margin: 10px 0 0; font-size: 13px; color: var(--muted, #4a5a53); }
+  .absent-note { display: block; flex: 1 1 100%; margin: 0 0 6px; padding: 8px 10px; background: #fbf3e2; border: 1px solid #e6cf9c;
+                 border-radius: 4px; color: #14211d; }
+  .trend-line { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; font-size: 13px; margin: var(--s2) 0 0; min-height: 24px; }
+  .trend-word { font-weight: 700; }
+  .trend-word.thinning { color: var(--rowan); } .trend-word.expanding { color: var(--moss); }
+
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; border: 1px solid var(--control);
+         background: #fff; border-radius: 4px; padding: 5px 12px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+  .btn:hover { border-color: var(--ink); background: var(--hover); }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn.primary:hover { background: #24352f; }
+  .btn:disabled, .btn:disabled:hover { background: var(--track); color: var(--muted); border-color: var(--line); cursor: not-allowed; }
+  .btn.quiet { border-color: transparent; background: none; color: var(--moss); padding-left: 2px; padding-right: 2px; min-height: 24px; }
+  .btn.quiet:hover { text-decoration: underline; color: var(--ink); }
+
+  /* tooltips: one pattern, used everywhere */
+  .info { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%;
+          background: none; color: var(--muted); cursor: help; vertical-align: middle; }
+  .info:hover, .info[data-tip-open] { color: var(--ink); background: var(--track); }
+  .info svg { width: 16px; height: 16px; }
+  .term { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: help;
+          text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .term:hover, .term[data-tip-open] { text-decoration-style: solid; }
+  .tooltip { position: fixed; left: 0; top: 0; z-index: 4000; display: block; width: max-content; max-width: min(320px, calc(100vw - 16px));
+             background: var(--ink); color: #fff; border-radius: 4px; padding: var(--s2) 10px; font: 400 13px/1.45 var(--ui);
+             letter-spacing: 0; text-align: left; white-space: normal; text-wrap: pretty; overflow-wrap: anywhere; pointer-events: auto; }
+  .tooltip > span { display: block; }
+  .tooltip > span + span { margin-top: var(--s1); }
+  .tooltip .sci { font-size: 14px; }
+  .tooltip b { font-weight: 600; }
+
+  /* findings */
+  #intro h3 { font-size: 16px; margin: 0 0 var(--s2); }
+  .steps { margin: 0 0 var(--s4); padding-left: 20px; color: var(--ink); }
+  .steps li { margin-bottom: 2px; padding-left: 2px; }
+  .steps li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #loading { color: var(--muted); padding: 0 0 var(--s3); }
+  #result[aria-busy=true] { opacity: .55; }
+
+  .who-line { margin-bottom: var(--s4); }
+  .who-line .common { display: block; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin: 0; }
+  .who-line .sci { display: block; font-size: 18px; color: var(--muted); line-height: 1.3; }
+  .who-line .where { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; font-size: 13px; color: var(--muted); margin-top: var(--s1); font-variant-numeric: tabular-nums; }
+  .who-line .where .trend-line { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; margin: 0; min-height: 0; color: var(--ink); }
+  .who-line .where .trend-line:not(:empty)::before { content: "·"; color: var(--muted); margin: 0 6px 0 4px; }
+  #absent-box:not(:empty) { margin-top: var(--s3); }
+  .who-line .where .trend-label { color: var(--muted); margin-right: 4px; }
+  .photo-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s1); margin-top: var(--s3); }
+  .photo-strip img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 3px; background: var(--track); }
+  .photo-credit { display: flex; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); margin: var(--s1) 0 0; overflow-wrap: anywhere; }
+  .tile .photo-credit { display: block; margin-top: var(--s1); }
+
+  .sheet-head { display: flex; align-items: center; gap: 2px; margin-bottom: var(--s2); min-height: 24px; }
+  .sheet-head h3 { font-size: 15px; letter-spacing: -0.01em; margin: 0; }
+  .sheet-head button.fold { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+                            min-height: 28px; padding: 0 6px 0 0; border-radius: 4px; }
+  .sheet-head button.fold:hover { color: var(--moss); }
+  .sheet-head button.fold:focus-visible { outline: 2px solid var(--moss); outline-offset: 2px; }
+  .sheet-head .chevron { flex: none; width: 8px; height: 8px; margin: 0 2px 0 3px; border-right: 2px solid var(--muted);
+                         border-bottom: 2px solid var(--muted); transform: translateY(2px) rotate(-135deg); transition: transform .15s; }
+  .sheet-head button.fold[aria-expanded="false"] .chevron { transform: translateY(-2px) rotate(45deg); }
+  .sheet.folded .sheet-head { margin-bottom: 0; }
+  .sheet.folded { padding-top: var(--s3); padding-bottom: var(--s3); }
+  .sheet-head .tally { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sheet-head .tally .threat-n { color: var(--rowan); }
+  h4 { font-size: 14px; margin: var(--s4) 0 var(--s1); display: flex; align-items: center; gap: 2px; }
+
+  .indicator { padding-top: var(--s4); }
+  .score { display: flex; align-items: baseline; gap: var(--s2); margin: var(--s1) 0 var(--s3); }
+  .score b { font-size: 56px; font-weight: 700; line-height: .9; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .score .of { color: var(--muted); }
+  .score .band { font-weight: 700; font-size: 16px; }
+  .radar { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto var(--s2); overflow: visible; }
+  .radar .ring { fill: none; stroke: var(--line); stroke-width: 1; }
+  .radar .ring.outer { fill: var(--hover); stroke: var(--control); }
+  .radar .spoke { stroke: var(--line); stroke-width: 1; }
+  .radar .spoke.off { stroke-dasharray: 3 4; }
+  .radar .shape { fill: rgba(47, 107, 79, .28); stroke: var(--moss); stroke-width: 2.5; stroke-linejoin: round; }
+  .radar .dot { fill: var(--moss); stroke: #fff; stroke-width: 1.5; }
+  .radar text { font-size: 12.5px; fill: var(--ink); font-weight: 600; }
+  .radar text .v { font-weight: 400; fill: var(--muted); }
+  .radar text.off { fill: var(--muted); font-weight: 400; }
+  .figures { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
+  .figures .fig { flex: 1 1 120px; border: 1px solid var(--line); border-radius: 4px; padding: var(--s2) var(--s3); background: var(--hover); }
+  .figures .fig b { display: block; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .figures .fig span { display: flex; align-items: center; gap: 2px; font-size: 13px; color: var(--muted); }
+  h4.sub { color: var(--muted); font-weight: 600; font-size: 13px; margin: var(--s3) 0 var(--s1); }
+  table.components { width: 100%; border-collapse: collapse; }
+  table.components th, table.components td { padding: var(--s2) 0; border-top: 1px solid var(--line); vertical-align: top; text-align: left; font-weight: 400; }
+  table.components .label { display: block; font-weight: 600; line-height: 24px; }
+  table.components .label .info { vertical-align: top; margin-left: 2px; }
+  table.components .line { display: block; color: var(--muted); font-size: 13px; }
+  table.components td.pts { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-left: var(--s3); font-weight: 600; line-height: 24px; }
+  table.components td.pts .max { color: var(--muted); font-weight: 400; }
+  .caveat { font-size: 13px; color: var(--muted); margin: var(--s2) 0 0; }
+
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin: 0 0 var(--s2); font-size: 12.5px; color: var(--muted); }
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list > li { border-top: 1px solid var(--line); }
+  .row-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--s3); row-gap: 0; align-items: center;
+             width: 100%; min-height: 44px; text-align: left; background: none; border: 0; padding: var(--s2) var(--s1); cursor: pointer; border-radius: 3px; }
+  .row-btn:hover { background: var(--hover); }
+  .row-btn:focus-visible { outline-offset: -2px; }
+  .row-btn .name { grid-column: 1; grid-row: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+  .row-btn .name .sci { font-size: 15.5px; }
+  .row-btn .facts { grid-column: 1 / span 2; grid-row: 2; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .row-btn .marks { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s1); max-width: 160px; }
+  .row-btn .thumb-space { grid-column: 3; grid-row: 1 / span 2; width: 40px; height: 40px; }
+  .row-plain { padding: 6px var(--s1); display: flex; justify-content: space-between; gap: var(--s3); font-variant-numeric: tabular-nums; }
+  .mark { display: inline-block; font-size: 12px; line-height: 18px; padding: 0 6px; border-radius: 3px; white-space: nowrap; font-weight: 500;
+          color: var(--muted); background: #fff; border: 1px solid var(--line); }
+  .mark.threat { background: var(--rowan); border-color: var(--rowan); color: #fff; font-weight: 600; }
+  .mark.threat-other { border-color: var(--rowan); color: var(--rowan); }
+  .mark.protected { border-color: var(--moss); color: var(--moss); font-weight: 600; }
+  .mark.invasive { border-color: var(--amber); color: var(--amber); font-weight: 600; }
+  .mark.genus { border-style: dashed; border-color: var(--control); }
+  .mark.worth { border-color: var(--moss); color: var(--moss); font-weight: 600; background: #fff; }
+  .mark.field { border-color: var(--moss); color: var(--moss); background: var(--moss-soft); font-weight: 600; }
+  button.mark { min-height: 24px; line-height: 22px; cursor: help; }
+  button.mark:hover, button.mark[data-tip-open] { text-decoration: underline; text-underline-offset: 2px; }
+  .more { margin-top: var(--s1); }
+  .more[aria-expanded=true] { position: sticky; bottom: var(--s2); z-index: 2; background: var(--sheet); border: 1px solid var(--control);
+                             box-shadow: 0 2px 8px rgba(20, 33, 29, .18); }
+  .note { font-size: 13px; color: var(--muted); margin: var(--s2) 0 0; text-wrap: pretty; }
+  .nothing { color: var(--muted); margin: 0; }
+  .facts-line { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; margin: 0 0 var(--s2); }
+  .facts-line b { font-variant-numeric: tabular-nums; }
+  .neighbours { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0 var(--s4); }
+  .neighbours li { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding: 6px 0; font-variant-numeric: tabular-nums; }
+
+  table.measures { width: 100%; border-collapse: collapse; margin-top: var(--s2); font-size: 13px; }
+  table.measures th, table.measures td { padding: 5px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
+  table.measures thead th { color: var(--muted); font-size: 12.5px; }
+  table.measures .num { text-align: right; padding-left: var(--s3); white-space: nowrap; }
+  table.measures tr.group th { padding-top: var(--s3); font-weight: 600; border-bottom: 0; }
+
+  /* field evidence: a published diet study next to the records */
+  table.evidence { width: 100%; border-collapse: collapse; margin-top: var(--s2); }
+  table.evidence th, table.evidence td { padding: var(--s2) 0; border-top: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: top; }
+  table.evidence thead th { border-top: 0; padding: 0 0 var(--s1); color: var(--muted); font-size: 12.5px; vertical-align: bottom; }
+  table.evidence .num { text-align: right; padding-left: var(--s3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  table.evidence .share { width: 104px; padding-left: var(--s3); font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.evidence .share i { display: block; height: 6px; margin: 7px 0 3px; background: var(--track); border-radius: 2px; overflow: hidden; }
+  table.evidence .share i b { display: block; height: 100%; background: var(--moss); }
+  table.evidence .of { color: var(--muted); font-size: 12.5px; }
+  table.evidence .ev-marks { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: 2px; }
+  table.evidence .cat-note { display: block; color: var(--muted); font-size: 12.5px; }
+  .ev-name { border: 0; background: none; padding: 0; margin: 0; min-height: 24px; color: inherit; text-align: left; cursor: pointer;
+             font-size: 15.5px; line-height: 1.3; overflow-wrap: anywhere; border-radius: 3px; }
+  button.ev-name:hover { text-decoration: underline; text-underline-offset: 2px; }
+  span.ev-name { display: inline-block; cursor: default; }
+  button.ev-name { text-decoration: underline dotted; text-underline-offset: 3px; }
+  .ev-see { border: 1px solid var(--line, #c9d3cb); background: #fff; border-radius: 4px; padding: 4px 8px; cursor: pointer; color: inherit;
+            font: inherit; text-align: right; min-height: 32px; }
+  .ev-see:hover, .ev-see:focus-visible { border-color: #2f6b4f; background: #eef3ee; }
+  .ev-go { display: block; font-size: 11px; color: #2f6b4f; font-weight: 600; }
+  .ev-open { margin: 0 0 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ev-open a.btn { text-decoration: none; }
+  .credits a { overflow-wrap: anywhere; }
+
+  /* typical companions: species tied to the squares where the invasive species is recorded */
+  ul.companions > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s3); align-items: center; padding: var(--s2) var(--s1); }
+  .comp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); }
+  .comp-head .ev-marks { display: flex; flex-wrap: wrap; gap: var(--s1); }
+  .comp-read { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .comp-read b { color: var(--ink); font-weight: 600; }
+  .comp-bars { display: grid; gap: 2px; margin-top: 5px; max-width: 280px; }
+  .comp-bars i, .swatch { display: block; height: 5px; background: var(--track); border-radius: 2px; overflow: hidden; }
+  .comp-bars i b { display: block; height: 100%; background: var(--moss); }
+  .comp-bars i.rest b { background: var(--control); }
+  .swatch { display: inline-block; width: 16px; background: var(--moss); margin: 0 2px 0 var(--s1); vertical-align: middle; }
+  .swatch.rest { background: var(--control); }
+  ul.companions .thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 3px; background: var(--track); }
+
+  details.how summary { cursor: pointer; font-weight: 600; min-height: 24px; display: list-item; }
+  details.how summary:hover { color: var(--moss); }
+  details.how dl { margin: var(--s3) 0 var(--s2); }
+  details.how dt { font-weight: 600; margin-top: var(--s3); }
+  details.how dd { margin: 2px 0 0; color: var(--ink); text-wrap: pretty; }
+  .credits { font-size: 12.5px; color: var(--muted); margin: var(--s3) 0 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+  @media (pointer: coarse) {
+    .btn, .segments button { min-height: 44px; }
+    .info { width: 32px; height: 32px; }
+    .geo-field input { min-height: 44px; }
+    .map-layers .check { min-height: 44px; }
+    .resizer { width: 12px; }
+  }
+  @media (min-width: 1680px) {
+    #findings { padding-left: var(--s6); padding-right: var(--s6); }
+  }
+  @media (max-width: 760px) {
+    header.bar { position: static; gap: var(--s3); padding: var(--s2) var(--s4); }
+    header.bar .brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    header.bar nav a { padding: 8px 10px; font-size: 13px; }
+    main { display: flex; flex-direction: column; height: auto; }
+    .resizer { display: none; }
+    #picker-hide { display: none; }
+    #picker { border-right: 0; border-bottom: 1px solid var(--line); max-height: none; position: static; padding: var(--s4); overflow: visible; }
+    ul.tiles { max-height: 52vh; overflow-y: auto; padding: 2px; margin: -2px; }
+    #map-wrap { height: 60vh; min-height: 300px; flex: none; }
+    #findings { border-left: 0; padding: var(--s4) var(--s4) var(--s5); overflow: visible; }
+  }
+  @media (max-width: 400px) {
+    table.evidence .share { width: 84px; }
+    .row-btn .thumb-space, a.photo-link:has(.row-thumb), ul.companions .thumb { display: none; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#picker">Skip to species</a>
+<a class="skip" href="#map">Skip to map</a>
+<a class="skip" href="#findings">Skip to results</a>
+
+<header class="bar">
+  <span class="brand" translate="no"><img src="logo.svg" alt="" width="28" height="28"><span class="brand-name">Species Invader</span></span>
+  <nav aria-label="Site">
+    <ul>
+      <li><a id="app-link" href="http://localhost:3000/">Open the app</a></li>
+      <li><a href="./">Explorer map</a></li>
+    </ul>
+  </nav>
+</header>
+
+<p id="status" class="visually-hidden" role="status" aria-live="polite"></p>
+
+<main>
+  <section id="picker" class="col" aria-label="Species to place, and map filters" tabindex="-1">
+    <button type="button" class="side-open" id="picker-open" aria-expanded="false" aria-controls="picker" title="Open the species column">
+      <span class="side-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span><span class="side-label">Species and filters</span>
+    </button>
+    <div class="picker-top">
+      <button id="filters-toggle" class="filters-toggle" type="button" aria-expanded="true" aria-controls="filters-panel">
+        <span>Map filters</span><span class="active" id="filters-active"></span><span class="chevron" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="side-icon" id="picker-hide" aria-expanded="true" aria-controls="picker"
+              aria-label="Hide the species column" title="Hide the species column"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    </div>
+    <div id="filters-panel" class="filters-panel">
+      <div class="radius-row">
+        <label class="field-label" for="radius">Look within <b id="radius-out">5 km</b><span id="radius-tip"></span></label>
+        <input id="radius" name="radius" type="range" min="1" max="25" step="0.5" value="5" aria-valuetext="5 km">
+      </div>
+      <div class="geo-field" data-area hidden>
+        <label class="field-label" for="commune">Commune</label>
+        <input id="commune" name="commune" type="search" list="commune-list" placeholder="All communes" autocomplete="off" spellcheck="false">
+        <datalist id="commune-list"></datalist>
+      </div>
+      <div class="geo-field" data-area hidden>
+        <label class="field-label" for="river">River</label>
+        <input id="river" name="river" type="search" list="river-list" placeholder="All rivers" autocomplete="off" spellcheck="false">
+        <datalist id="river-list"></datalist>
+      </div>
+      <p class="geo-note" id="area-note" role="status" hidden></p>
+      <button type="button" class="btn" id="area-clear" hidden>Clear area</button>
+    </div>
+
+    <div class="filters" role="search" aria-label="Find a species">
+      <div>
+        <label class="field-label" for="q">Search</label>
+        <input id="q" name="q" type="search" placeholder="Raccoon, Sciurus…" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label class="field-label" for="group">Group</label>
+        <select id="group" name="group"><option value="">All groups</option></select>
+      </div>
+      <div class="segments" role="group" aria-label="Recorded in Luxembourg">
+        <button type="button" data-presence="" aria-pressed="true">All</button>
+        <button type="button" data-presence="here" aria-pressed="false">Already here</button>
+        <button type="button" data-presence="new" aria-pressed="false">Not yet here</button>
+      </div>
+    </div>
+    <div class="count-line" id="count-line"><span id="tile-count" aria-live="polite"></span></div>
+    <ul class="tiles" id="tiles" aria-label="Species to place" aria-describedby="tiles-help"></ul>
+    <p id="tiles-help" hidden>Arrow keys move between species. Enter selects one.</p>
+  </section>
+  <div class="resizer" id="resize-left" role="separator" aria-orientation="vertical" aria-controls="picker"
+       aria-label="Resize the species column" tabindex="0"></div>
+
+  <section id="stage" aria-labelledby="stage-title">
+    <h2 id="stage-title" class="visually-hidden">Map and records over time</h2>
+    <div id="map-wrap">
+      <div id="map" role="application" aria-roledescription="map" aria-label="Map of Luxembourg" aria-describedby="map-help"></div>
+      <p id="map-help" hidden>Arrow keys move the map, plus and minus zoom. With a species selected, Enter places it at the centre.</p>
+      <div id="drop-hint" hidden aria-hidden="true"></div>
+      <div id="crosshair" hidden aria-hidden="true"></div>
+      <div id="geo-hover" hidden aria-hidden="true"></div>
+      <div id="map-notice" role="alert" hidden></div>
+      <!-- the species selected in a list, shown as dots over the placed species' squares -->
+      <div id="viewing" role="status" hidden>
+        <span class="key-dot" aria-hidden="true"></span><span id="viewing-text"></span>
+        <button type="button" id="view-back"></button>
+      </div>
+    </div>
+  </section>
+
+  <div class="resizer" id="resize-right" role="separator" aria-orientation="vertical" aria-controls="findings"
+       aria-label="Resize the results column" tabindex="0"></div>
+  <section id="findings" class="col" aria-labelledby="findings-title" tabindex="-1">
+    <h2 id="findings-title" class="visually-hidden">Results</h2>
+    <div id="intro" class="sheet">
+      <h3>Nothing placed yet</h3>
+      <ol class="steps">
+        <li>Pick a species.</li>
+        <li>Drag it onto the map, or click the map.</li>
+        <li>See what it would find there.</li>
+      </ol>
+      <button type="button" class="btn primary" id="place-centre" disabled>Place at map centre</button>
+    </div>
+    <p id="loading" hidden>Reading the records around the point…</p>
+    <div id="result" hidden></div>
+
+    <div class="sheet">
+      <details class="how">
+        <summary>How this is calculated</summary>
+        <dl>
+          <dt>Establishment indicator</dt>
+          <dd>0 to 100, from five parts: food nearby (weight 35), already nearby (25), copes with this climate (25), little competition (8) and few predators (7). The radar shows each part from 0 at the centre to its full value at the edge. Parts that do not apply are left out and the rest rescaled. Built from records and published interactions: not a prediction.</dd>
+          <dt>Food nearby</dt>
+          <dd>What the species eats comes from GloBI. Each prey name is matched to the museum's species. "Known prey species in Luxembourg" counts the prey species recorded anywhere in the country; the prey list counts those recorded in the circle. A prey known only as a genus matches every species of that genus here (listed apart, marked "genus match"); each such genus counts once, at half weight. 15 or more count as plenty.</dd>
+          <dt>Already nearby</dt>
+          <dd>Full points when the species is recorded inside the circle; the value halves about every 10 km beyond it.</dd>
+          <dt>Copes with this climate</dt>
+          <dd>In how many of Luxembourg, Belgium, Germany, France and the Netherlands it has at least 10 GBIF records. A rough signal.</dd>
+          <dt>Competition</dt>
+          <dd>Competitors recorded in the circle; 10 or more count as strong competition. The line is named after what it finds: no, little (1 to 3), some or strong competition.</dd>
+          <dt>Predators</dt>
+          <dd>Known predator species (GloBI) recorded in the circle; 10 or more count as strong predation. The line is named after what it finds: no, few (1 to 3), some or many predators. Left out when GloBI knows no predator of the species.</dd>
+          <dt>Competitors</dt>
+          <dd>Another EU-listed invasive species recorded in the circle that is in the same group or shares at least 5 known prey (a tenth of the shorter diet), or a species of the same genus.</dd>
+          <dt>Typical companions</dt>
+          <dd>Which species are most tied to the places where the invasive species is already recorded in Luxembourg. The places are the well-surveyed 2 km squares (100 records or more). For every other species found in at least 15 of them we compare two shares: the share of the invasive species' squares where it occurs, and the share of the other squares. From these comes an indicator value between 0 and 1 (specificity A = first share ÷ sum of both shares, times the first share), tested by shuffling the squares 499 times. Listed: species in at least half of its squares, at least 1.5 times as frequent there as elsewhere (A of 0.60 or more), with p below 0.05. Sharing a square is not evidence of harm, and species that many people record score higher. Method: Dufrêne &amp; Legendre (1997), Ecological Monographs 67: 345–366. Not part of the score.</dd>
+          <dt>Where it landed</dt>
+          <dd>The commune and canton that contain the point, the nearest named watercourse in a straight line, and any Natura 2000 site around the point, from simplified open maps (accurate to about 10 m). Context only: the score does not use it. A commune keeps the records made inside it; a river keeps those made within 250 m of it.</dd>
+          <dt>Recorded versus counted</dt>
+          <dd>Presence: how many records, 2 km squares and years show the species. Abundance: the individuals noted on records that carry a plain number, added up. About half the records carry one, so we always say how many. A record count is not a population size.</dd>
+          <dt>Red List codes</dt>
+          <dd>CR critically endangered, EN endangered, VU vulnerable (these three are threatened and shown in red), NT near threatened, LC least concern, DD data deficient, RE regionally extinct, NE not evaluated. "Was EN" means threatened on an older list only.</dd>
+          <dt>Protected, invasive</dt>
+          <dd>Protected: protected by Luxembourg law. Invasive: on the EU list of invasive alien species.</dd>
+          <dt>Trend</dt>
+          <dd>The share of surveyed 2 km squares where the species was recorded, in the earliest period with records against 2020–2024. Records show where people looked, so treat it as a hint.</dd>
+        </dl>
+      </details>
+      <p class="credits">Data: <a href="https://data.public.lu/en/organizations/musee-national-dhistoire-naturelle-luxembourg/" target="_blank" rel="noopener">National Museum of Natural History</a>, the water and nature agencies, citizen science and every other dataset GBIF lists for Luxembourg (licences on the About screen), <a href="https://www.gbif.org/dataset/79d65658-526c-4c78-9d24-1870d67f8439" target="_blank" rel="noopener">EU list of invasive alien species</a> (INBO via GBIF, CC0), <a href="https://www.globalbioticinteractions.org" target="_blank" rel="noopener">GloBI</a>, <a href="https://www.gbif.org" target="_blank" rel="noopener">GBIF</a>, <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, communes, watercourses and Natura 2000 sites from <a href="https://data.public.lu" target="_blank" rel="noopener">data.public.lu</a> (CC0). <span id="traits-date"></span></p>
+    </div>
+  </section>
+</main>
+<!-- the map's key and layers (top right), moved into a Leaflet control at start -->
+<fieldset class="map-layers" id="map-layers">
+  <legend>On the map</legend>
+  <div class="key-row" id="key-squares" hidden><span id="key-squares-text"></span></div>
+  <div id="key-scale" hidden></div>
+  <div class="key-row" id="key-dots" hidden><span class="key-dot" aria-hidden="true"></span><span id="key-dots-text"></span></div>
+  <div class="layers-head"><span>Layers</span><span id="show-tip"></span></div>
+  <label class="check"><input type="checkbox" id="show-communes"><i class="swatch" aria-hidden="true"></i>Communes</label>
+  <label class="check"><input type="checkbox" id="show-rivers"><i class="swatch rivers" aria-hidden="true"></i>Rivers</label>
+  <label class="check"><input type="checkbox" id="show-natura"><i class="swatch natura" aria-hidden="true"></i>Protected area</label>
+</fieldset>
+
+<script>
+const API = "/explorer/api/introduce";
+const EMBED = document.documentElement.classList.contains("embed");
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n).toLocaleString("en-GB");
+const km = d => `${Number(d).toLocaleString("en-GB", { maximumFractionDigits: 1 })} km`;
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const el = (tag, props = {}, ...children) => {
+  const { attrs, dataset, style, ...rest } = props;
+  const node = Object.assign(document.createElement(tag), rest);
+  if (attrs) Object.entries(attrs).forEach(([k, v]) => v != null && v !== false && node.setAttribute(k, v === true ? "" : v));
+  if (dataset) Object.assign(node.dataset, dataset);
+  if (style) node.style.cssText = style;
+  children.flat(Infinity).forEach(child => child != null && child !== false && child !== "" && node.append(child));
+  return node;
+};
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const LU_CENTRE = [49.78, 6.13];
+const NEIGHBOURS = ["LU", "BE", "DE", "FR", "NL"];
+const COUNTRY = { LU: "Luxembourg", BE: "Belgium", DE: "Germany", FR: "France", NL: "the Netherlands" };
+const IUCN = { CR: "critically endangered", EN: "endangered", VU: "vulnerable", NT: "near threatened", LC: "least concern",
+               RE: "regionally extinct", DD: "data deficient", NE: "not evaluated", NA: "not applicable" };
+const THREAT = ["VU", "EN", "CR"];
+const plural = (n, word, many = word + "s") => `${fmt(n)} ${n === 1 ? word : many}`;
+const dateText = d => /^\d{4}-\d{2}-\d{2}$/.test(d || "")
+  ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`)) : d;
+const binomialOf = name => (name.match(/^[A-Z][a-z-]+(?: (?:x |×)?[a-z][a-z-]+){0,2}/) || [name])[0];
+
+// The app's front end runs next to this backend on port 3000 (vite).
+if (location.hostname) $("app-link").href = `${location.protocol}//${location.hostname}:3000/`;
+// Embedded: a link that leaves the page opens in the top window, not inside the frame.
+if (EMBED) document.addEventListener("click", event => {
+  const a = event.target.closest("a[href]");
+  if (a && !a.target && !a.getAttribute("href").startsWith("#")) a.target = "_top";
+}, true);
+
+/* Embedded in the app: tell the assistant next to us what is on screen, as one plain-text line */
+let stateTimer = 0;
+function postState() {
+  if (window.parent === window) return;
+  clearTimeout(stateTimer);
+  stateTimer = setTimeout(() => {
+    try { window.parent.postMessage({ type: "species-invader:state", summary: withCompanions(stateSummary()).slice(0, 900) }, "*"); } catch (_) { /* no parent to tell */ }
+  }, 300);
+}
+function stateSummary() {
+  const sel = state.selected, a = state.assessment;
+  const viewing = state.viewing ? binomialOf(state.viewing.scientific_name) : "none";
+  const years = " The map shows its 2 km squares with records since 1950" +
+    (viewing !== "none" ? `, and the squares of ${viewing} as dots on top.` : ".");
+  if (!state.placed || !state.point || !a || a.species.name !== state.placed.name) {
+    return "Species Invader. " + (sel ? `${sel.common_name} (${sel.name}) selected, not placed on the map yet.` : "No species selected or placed yet.") +
+      ` Showing ${$("tile-count").textContent}.` + (areaText() ? ` Area chosen: records ${areaText()}.` : "");
+  }
+  const ind = a.indicator, sp = a.species;
+  const parts = ind.components.map(c => `${c.label.toLowerCase()} ${c.value === null ? "left out" : `${c.points} of ${c.max_points}`}`).join(", ");
+  const prey = a.diet.prey, threatened = prey.filter(p => p.threatened);
+  const preyText = !a.diet.applicable ? "Plants and algae: the prey part is not used." : !a.diet.known ? "No diet data in GloBI."
+    : `${preyLine(a.diet)}, ${threatened.length} threatened` +
+      (threatened.length ? ` (${threatened.slice(0, 5).map(p => `${binomialOf(p.scientific_name)} ${p.iucn || "threatened"}`).join(", ")}${threatened.length > 5 ? ", ..." : ""})` : "") + ".";
+  const n = a.nearest_record;
+  const nearText = n ? `Nearest existing record ${km(n.distance_km)}${n.place ? `, ${n.place}` : ""}${n.date ? `, ${n.date}` : ""}; ${fmt(a.species_in_radius.records)} records of it in the circle.`
+                     : "Never recorded in the museum data.";
+  const placeText = a.place ? `${a.place.sentence}${a.place.water_note ? " " + a.place.water_note : ""} ` : "";
+  const areaNote = areaText() ? ` Map squares limited to records ${areaText()}.` : "";
+  return `${sp.common_name} (${sp.name}) placed at ${a.point.lat.toFixed(4)}, ${a.point.lon.toFixed(4)}, radius ${km(a.point.radius_km)}. ${placeText}` +
+    `Establishment indicator ${ind.score} of 100 (${ind.band}): ${parts}. ${preyText} ${nearText} ` +
+    `${a.competitors.items.length} competitors and ${a.predators.nearby.length} known predators recorded in the circle.${years}${areaNote} Shown as dots: ${viewing}.${fieldSummary(a)}`;
+}
+// The top three typical companions, added only when the whole line still fits the 900 characters sent
+function withCompanions(summary) {
+  const c = state.companions;
+  if (!c || !state.assessment || c.species.name !== state.assessment.species.name || !c.enough) return summary;
+  const names = c.companions.slice(0, 3).map(x => binomialOf(x.scientific_name)).join(", ");
+  const extra = c.weak ? " Typical companions: none strong (it lives in all kinds of places)."
+                       : ` Typical companions (same 2 km squares; co-occurrence, not impact): ${names}.`;
+  return (summary + extra).length <= 900 ? summary + extra : summary;
+}
+
+// One short sentence on the field study, last in the summary so a cut drops it first
+function fieldSummary(a) {
+  const st = a.field_evidence?.studies[0];
+  if (!st) return "";
+  if (st.kind === "categories") return ` Field study (${st.short_citation}, Germany): amphibians in ${st.categories.find(c => c.category === "Amphibians")?.value ?? "?"}% of ${st.denominator} stomachs; not a kill rate.`;
+  const top = st.prey[0];
+  return ` Field study (${st.short_citation}): ${top.taxon} DNA in ${top.samples} of ${top.of} droppings; not a kill rate.`;
+}
+
+let statusTimer = 0;
+function announce(text) {
+  clearTimeout(statusTimer);
+  $("status").textContent = "";
+  statusTimer = setTimeout(() => { $("status").textContent = text; }, 60);
+}
+
+async function get(path, params) {
+  const response = await fetch(`${API}${path}?${new URLSearchParams(params)}`);
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = typeof body.detail === "string" ? body.detail
+      : Array.isArray(body.detail) ? body.detail.map(d => d.msg).join("; ") : `error ${response.status}`;
+    throw new Error(detail);
+  }
+  return body;
+}
+
+/* ------------------------------------------------------------------ tooltips
+   One pattern: shown on hover (after a short delay) and on keyboard focus, stays while the pointer is on it,
+   Escape closes it, a tap toggles it on touch. The text is attached to its trigger with aria-describedby, so a
+   screen reader reads it with the control. Everything in a tooltip is also in "How this is calculated". */
+const tips = (() => {
+  let current = null, showTimer = 0, hideTimer = 0, lastClosed = 0, seq = 0;
+  function position(t) {
+    const anchor = t.anchor.isConnected ? t.anchor : t.trigger;
+    if (!anchor.isConnected) { close(); return; }
+    const tip = t.tip;
+    tip.style.left = "0px"; tip.style.top = "0px";
+    const r = anchor.getBoundingClientRect(), box = tip.getBoundingClientRect(), m = 8, gap = 6;
+    let top = r.bottom + gap;
+    if (top + box.height > innerHeight - m && r.top - gap - box.height >= m) top = r.top - gap - box.height;
+    const left = Math.max(m, Math.min(r.left + r.width / 2 - box.width / 2, innerWidth - m - box.width));
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(Math.max(m, Math.min(top, innerHeight - m - box.height)))}px`;
+  }
+  function open(t, pinned = false) {
+    clearTimeout(showTimer); clearTimeout(hideTimer);
+    if (current && current !== t) close();
+    current = t; t.pinned = t.pinned || pinned;
+    t.tip.hidden = false; t.trigger.dataset.tipOpen = "";
+    position(t);
+  }
+  function close() {
+    clearTimeout(showTimer); clearTimeout(hideTimer);
+    if (!current) return;
+    current.tip.hidden = true; delete current.trigger.dataset.tipOpen; current.pinned = false;
+    current = null; lastClosed = performance.now();
+  }
+  function hideSoon(t, delay = 150) {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => { if (current === t && !t.tip.matches(":hover")) close(); }, delay);
+  }
+  addEventListener("scroll", () => current && position(current), true);
+  addEventListener("resize", () => current && position(current));
+  addEventListener("keydown", event => {
+    if (event.key === "Escape" && current) { close(); event.preventDefault(); event.stopImmediatePropagation(); }
+  }, true);
+  document.addEventListener("pointerdown", event => {
+    if (current && !current.trigger.contains(event.target) && !current.tip.contains(event.target)) close();
+  });
+
+  function attach(trigger, content, { toggle = false, anchor = null } = {}) {
+    const tip = el("span", { className: "tooltip", id: `tip-${++seq}`, hidden: true, attrs: { role: "tooltip" } }, content);
+    const t = { trigger, tip, anchor: anchor || trigger, pinned: false };
+    trigger.setAttribute("aria-describedby", [trigger.getAttribute("aria-describedby"), tip.id].filter(Boolean).join(" "));
+    trigger.addEventListener("pointerenter", event => {
+      if (event.pointerType === "touch") return;
+      clearTimeout(hideTimer);
+      if (current === t) return;
+      const quick = current || performance.now() - lastClosed < 400;
+      clearTimeout(showTimer);
+      showTimer = setTimeout(() => open(t), quick ? 0 : 350);
+    });
+    trigger.addEventListener("pointerleave", () => { clearTimeout(showTimer); if (current === t && !t.pinned) hideSoon(t); });
+    tip.addEventListener("pointerenter", () => clearTimeout(hideTimer));
+    tip.addEventListener("pointerleave", () => { if (current === t && !t.pinned) hideSoon(t); });
+    trigger.addEventListener("focus", () => { if (trigger.matches(":focus-visible")) open(t); });
+    trigger.addEventListener("blur", () => { if (current === t) hideSoon(t, 120); });
+    if (toggle) trigger.addEventListener("click", event => {
+      event.preventDefault();
+      if (current === t && t.pinned) close(); else open(t, true);
+    });
+    return t;
+  }
+  return { attach, close };
+})();
+
+// [trigger, tooltip]: the tooltip sits next to its trigger, never inside it
+function tipped(trigger, content, options) { return [trigger, tips.attach(trigger, content, options).tip]; }
+
+function infoIcon() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
+  svg.innerHTML = '<circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+                  '<path d="M8 7.3v4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' +
+                  '<circle cx="8" cy="4.9" r="1" fill="currentColor"/>';
+  return svg;
+}
+// A small "i" button that explains the term next to it
+function info(about, content) {
+  return tipped(el("button", { type: "button", className: "info", attrs: { "aria-label": `About ${about}` } }, infoIcon()),
+                content, { toggle: true });
+}
+// A word with a dotted underline that explains itself
+function term(text, content, className = "term") {
+  return tipped(el("button", { type: "button", className, textContent: text }), content, { toggle: true });
+}
+const lines = (...parts) => parts.filter(Boolean).map(p => el("span", {}, p));
+
+const SOURCE = {
+  GloBI: "Global Biotic Interactions: an open database of published records of who eats, hunts or infects whom.",
+  GBIF: "Global Biodiversity Information Facility: open records of where species were seen. Used here for Luxembourg's neighbours.",
+};
+const MARK_TEXT = {
+  protected: "Protected by Luxembourg law.",
+  invasive: "On the EU list of invasive alien species.",
+  genus: "GloBI names only the genus, so every species of that genus recorded here is listed. Treat it as a maybe; it counts half.",
+  was: "Threatened on an older Red List, not on the current one.",
+  field: "Confirmed in a field study: its DNA was found in the species' droppings. Presence in droppings, not a count of animals killed.",
+};
+// "7 of 51 droppings (Dillen et al. 2026)" for a prey a field study names
+const fieldLine = f => `Confirmed in a field study: DNA in ${fmt(f.samples)} of ${fmt(f.of)} droppings` +
+  `${f.ambiguous ? ` (as ${f.taxon}: the method cannot tell them apart)` : ""}. ${f.short_citation}. Not a count of animals killed.`;
+const iucnText = code => `${code}: ${IUCN[code] || code} on the Red List.${THREAT.includes(code) ? " Threatened." : ""}`;
+
+/* ------------------------------------------------------------------ map */
+const map = L.map("map", { zoomControl: true, keyboard: true, zoomAnimation: !reduceMotion.matches,
+                           fadeAnimation: !reduceMotion.matches, markerZoomAnimation: !reduceMotion.matches }).setView(LU_CENTRE, 9);
+map.fitBounds([[49.45, 5.73], [50.18, 6.53]]);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+const nearLayer = L.layerGroup().addTo(map);
+let pin = null, circle = null;
+
+
+/* ------------------------------------------------------------------ geography: communes, rivers, Natura 2000
+   The three layers are the GeoJSON files of the Explorer page, fetched on first use. Nothing here takes the pointer:
+   the shapes are not interactive (clicks, drops and the squares' tooltips work as before) and hovering is worked
+   out from the pointer position (point in polygon, distance to a line). */
+const GEO_FILES = { communes: "geo/communes.geojson", rivers: "geo/rivers.geojson", natura: "geo/natura.geojson" };
+const WATER = "#1f78c8", WATER_STRONG = "#0b5cad";              // rivers: blue
+const GREY = "#7a7a7a", GREY_STRONG = "#4a4a4a";                // communes: grey
+const BROWN = "#8b5a2b", BROWN_STRONG = "#6b3f17";              // protected areas: brown
+const GEO_STYLE = {
+  natura: () => ({ color: BROWN, weight: 1, dashArray: "3 3", fillColor: BROWN, fillOpacity: 0.1 }),
+  communes: () => ({ color: GREY, weight: 1, opacity: 0.8, fill: false }),
+  rivers: f => ({ color: WATER, weight: f.properties.cls === "primary" ? 1.8 : 1, opacity: 0.85, fill: false }),
+};
+const GEO_STRONG = {                       // where the species landed, and the chosen commune or river
+  communes: { color: GREY_STRONG, weight: 3, fillColor: GREY, fillOpacity: 0.08 },
+  rivers: { color: WATER_STRONG, weight: 5, opacity: 1, fill: false },
+  natura: { color: BROWN_STRONG, weight: 2.5, fillColor: BROWN, fillOpacity: 0.16 },
+};
+const GEO_HOVER = {
+  communes: { color: GREY_STRONG, weight: 2, fillColor: GREY, fillOpacity: 0.1 },
+  rivers: { color: WATER_STRONG, weight: 4, opacity: 1, fill: false },
+  natura: { color: BROWN_STRONG, weight: 2, fillColor: BROWN, fillOpacity: 0.2 },
+};
+// idle layers under the record squares (pane 400), highlights above them, all under the marker
+[["geo-natura", 310], ["geo-communes", 320], ["geo-rivers", 330], ["geo-strong", 450]].forEach(([name, z]) => {
+  const pane = map.createPane(name);
+  pane.style.zIndex = z; pane.style.pointerEvents = "none";
+});
+const strongLayer = L.layerGroup().addTo(map), hoverLayer = L.layerGroup().addTo(map);
+const geoFiles = {}, geoData = {}, geoLayers = {};
+const plain = text => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const area = { commune: null, river: null, riverM: 250 };       // the commune and river chosen in the fields
+
+function boxOf(coordinates, box = [Infinity, Infinity, -Infinity, -Infinity]) {
+  if (typeof coordinates[0] === "number") {
+    box[0] = Math.min(box[0], coordinates[0]); box[1] = Math.min(box[1], coordinates[1]);
+    box[2] = Math.max(box[2], coordinates[0]); box[3] = Math.max(box[3], coordinates[1]);
+  } else coordinates.forEach(c => boxOf(c, box));
+  return box;
+}
+function geoFile(name) {
+  return geoFiles[name] ??= fetch(GEO_FILES[name]).then(r => {
+    if (!r.ok) throw new Error(`${GEO_FILES[name]}: ${r.status}`);
+    return r.json();
+  }).then(data => {
+    data.features.forEach(f => { f.box = boxOf(f.geometry.coordinates); });
+    return geoData[name] = data;
+  }).catch(error => { delete geoFiles[name]; throw error; });
+}
+function inRing(x, y, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function inFeature(x, y, f) {
+  const b = f.box;
+  if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return false;
+  const polygons = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+  return polygons.some(p => inRing(x, y, p[0]) && !p.slice(1).some(hole => inRing(x, y, hole)));
+}
+// the watercourse within maxM metres of the point that is nearest to it
+function riverNear(x, y, features, maxM) {
+  const ky = 111195, kx = ky * Math.cos(y * Math.PI / 180);
+  let best = maxM, found = null;
+  for (const f of features) {
+    const b = f.box;
+    if (Math.hypot(Math.max(b[0] - x, 0, x - b[2]) * kx, Math.max(b[1] - y, 0, y - b[3]) * ky) >= best) continue;
+    const lines = f.geometry.type === "LineString" ? [f.geometry.coordinates] : f.geometry.coordinates;
+    for (const line of lines) {
+      for (let k = 1; k < line.length; k++) {
+        const ax = (line[k - 1][0] - x) * kx, ay = (line[k - 1][1] - y) * ky;
+        const dx = (line[k][0] - x) * kx - ax, dy = (line[k][1] - y) * ky - ay, len2 = dx * dx + dy * dy;
+        const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+        const d = Math.hypot(ax + t * dx, ay + t * dy);
+        if (d < best) { best = d; found = f; }
+      }
+    }
+  }
+  return found;
+}
+
+const layerOn = name => $(`show-${name}`).checked && geoData[name] && geoLayers[name];
+async function toggleLayer(name) {
+  if ($(`show-${name}`).checked && !geoLayers[name]) {
+    const data = await geoFile(name);
+    geoLayers[name] ??= L.geoJSON(data, { pane: `geo-${name}`, interactive: false, style: GEO_STYLE[name] });
+  }
+  if (!geoLayers[name]) return;
+  if ($(`show-${name}`).checked) geoLayers[name].addTo(map); else geoLayers[name].remove();
+  clearHover();
+}
+["communes", "rivers", "natura"].forEach(name => $(`show-${name}`).addEventListener("change", event =>
+  toggleLayer(name).catch(() => { event.target.checked = false; announce("Could not load this map layer."); })));
+
+// a highlighted shape: a white casing under the line so it reads on any map tile
+function strongShapes(feature, style) {
+  const options = { pane: "geo-strong", interactive: false };
+  return [L.geoJSON(feature, { ...options, style: { color: "#fff", weight: style.weight + 3, opacity: 0.8, fill: false } }),
+          L.geoJSON(feature, { ...options, style })];
+}
+// Highlights: the commune, river and Natura 2000 sites of the point, and the commune or river chosen in the
+// fields. The map moves to the one just chosen (focus).
+async function drawStrong(focus = null) {
+  const place = state.placed && state.point ? state.assessment?.place : null;
+  const wanted = [];
+  (place?.sites || []).forEach(s => wanted.push(["natura", f => f.properties.code === s.code]));
+  if (place?.commune) wanted.push(["communes", f => f.properties.name === place.commune.name]);
+  if (area.commune) wanted.push(["communes", f => f.properties.name === area.commune.key, "commune"]);
+  if (place?.river) wanted.push(["rivers", f => f.properties.name === place.river.name]);
+  if (area.river) wanted.push(["rivers", f => f.properties.name === area.river.key, "river"]);
+  const mine = drawStrong.run = (drawStrong.run || 0) + 1;
+  const found = await Promise.all(wanted.map(async ([file, test, kind]) => [file, (await geoFile(file)).features.find(test), kind]));
+  if (mine !== drawStrong.run) return;
+  strongLayer.clearLayers();
+  const drawn = new Set();
+  found.forEach(([file, feature, kind]) => {
+    if (!feature) return;
+    if (!drawn.has(feature)) { drawn.add(feature); strongShapes(feature, GEO_STRONG[file]).forEach(shape => shape.addTo(strongLayer)); }
+    if (kind && kind === focus) {
+      const b = feature.box;
+      map.fitBounds(L.latLngBounds([b[1], b[0]], [b[3], b[2]]).pad(0.08), { maxZoom: 14, animate: !reduceMotion.matches });
+    }
+  });
+}
+
+/* hover: the river under the pointer, else the commune; the Natura 2000 site when that layer is shown */
+let hoverFrame = 0, hovered = null;
+function clearHover() {
+  hovered = null; hoverLayer.clearLayers(); $("geo-hover").hidden = true;
+}
+function hoverAt(event) {
+  const x = event.latlng.lng, y = event.latlng.lat, texts = [];
+  let feature = null, kind = null;
+  if (layerOn("rivers")) {
+    const metresPerPixel = 40075016.686 * Math.cos(y * Math.PI / 180) / Math.pow(2, map.getZoom() + 8);
+    const river = riverNear(x, y, geoData.rivers.features, 7 * metresPerPixel);
+    if (river) { feature = river; kind = "rivers"; texts.push(river.properties.name || "Unnamed watercourse"); }
+  }
+  if (layerOn("communes")) {
+    const commune = geoData.communes.features.find(f => inFeature(x, y, f));
+    if (commune) {
+      if (!feature) { feature = commune; kind = "communes"; }
+      texts.push(`${commune.properties.name}, canton ${commune.properties.canton}`);
+    }
+  }
+  if (layerOn("natura")) {
+    const sites = geoData.natura.features.filter(f => inFeature(x, y, f));
+    if (sites.length && !feature) { feature = sites[0]; kind = "natura"; }
+    [...new Set(sites.map(f => f.properties.name))].forEach(name => texts.push(`Protected area: ${name}`));
+  }
+  if (!texts.length) { clearHover(); return; }
+  if (feature !== hovered) {
+    hovered = feature; hoverLayer.clearLayers();
+    L.geoJSON(feature, { pane: "geo-strong", interactive: false, style: GEO_HOVER[kind] }).addTo(hoverLayer);
+  }
+  const label = $("geo-hover");
+  label.replaceChildren(...texts.map(t => el("span", { textContent: t })));
+  label.hidden = false;
+  const box = $("map-wrap").getBoundingClientRect(), p = event.containerPoint;
+  const left = p.x + 16 + label.offsetWidth > box.width - 4 ? p.x - 12 - label.offsetWidth : p.x + 16;
+  const top = p.y + 18 + label.offsetHeight > box.height - 4 ? p.y - 10 - label.offsetHeight : p.y + 18;
+  label.style.transform = `translate(${Math.max(4, Math.round(left))}px, ${Math.max(4, Math.round(top))}px)`;
+}
+map.on("mousemove", event => {
+  if (hoverFrame) cancelAnimationFrame(hoverFrame);
+  hoverFrame = requestAnimationFrame(() => { hoverFrame = 0; hoverAt(event); });
+});
+map.on("mouseout zoomstart", () => { if (hoverFrame) cancelAnimationFrame(hoverFrame); hoverFrame = 0; clearHover(); });
+
+/* the Commune and River fields: zoom to the one chosen, highlight it, and keep only its records by year */
+function areaText() {
+  return [area.commune && `in ${area.commune.label}`, area.river && `within ${area.riverM} m of the ${area.river.label}`]
+    .filter(Boolean).join(" and ");
+}
+function areaChanged(focus) {
+  const text = areaText();
+  $("area-clear").hidden = !text;
+  $("area-note").hidden = !text;
+  $("area-note").textContent = text ? `Map squares, dots and trend: only records ${text}.` : "";
+  drawStrong(focus).catch(() => {});
+  if (state.placed) reloadMap();
+  updateFiltersBadge();
+  postState();
+}
+// A search field with suggestions, as on the Explorer page: an exact name applies at once; on Enter or when leaving
+// the field the closest name (ignoring accents and case) is taken, or the field is marked when nothing matches.
+function pickField(kind, entries) {
+  const input = $(kind), byName = new Map(entries.map(e => [plain(e.label), e]));
+  const apply = entry => {
+    input.classList.remove("unknown"); input.removeAttribute("aria-invalid");
+    if (entry === area[kind]) return;
+    area[kind] = entry;
+    areaChanged(entry ? kind : null);
+  };
+  input.addEventListener("input", () => {
+    const text = plain(input.value);
+    if (!text) apply(null); else if (byName.has(text)) apply(byName.get(text));
+  });
+  input.addEventListener("change", () => {
+    const text = plain(input.value);
+    if (!text) return apply(null);
+    const found = byName.get(text)
+      || entries.filter(e => plain(e.label).startsWith(text)).sort((a, b) => b.records - a.records)[0]
+      || entries.filter(e => plain(e.label).includes(text)).sort((a, b) => b.records - a.records)[0];
+    if (found) { input.value = found.label; apply(found); }
+    else { apply(null); input.classList.add("unknown"); input.setAttribute("aria-invalid", "true"); announce(`No ${kind} of that name.`); }
+  });
+  input.addEventListener("keydown", event => { if (event.key === "Enter") input.dispatchEvent(new Event("change")); });
+}
+$("area-clear").addEventListener("click", () => {
+  ["commune", "river"].forEach(kind => {
+    area[kind] = null; $(kind).value = ""; $(kind).classList.remove("unknown"); $(kind).removeAttribute("aria-invalid");
+  });
+  areaChanged(null);
+  if (!state.point) map.fitBounds([[49.45, 5.73], [50.18, 6.53]], { animate: !reduceMotion.matches });
+  $("commune").focus();
+  announce("Area cleared: all of Luxembourg again.");
+});
+async function startGeo() {
+  $("show-tip").replaceWith(...info("the map layers", lines(
+    "Commune boundaries, watercourses and Natura 2000 protected sites, open data of data.public.lu.",
+    "Move the pointer over a commune or river to see its name. Where a species lands is highlighted in any case.")));
+  let geo;
+  try {
+    const response = await fetch("/explorer/api/geo");
+    geo = response.ok ? await response.json() : { available: false };
+  } catch (_) { geo = { available: false }; }
+  if (!geo.available) return;               // a database without the geography tables: no area fields
+  area.riverM = geo.river_m || 250;
+  const rivers = geo.rivers.filter(r => r.records > 0);
+  $("commune-list").replaceChildren(...geo.communes.map(c =>
+    el("option", { value: c.label, label: `canton ${c.detail} · ${fmt(c.records)} records` })));
+  $("river-list").replaceChildren(...rivers.map(r => el("option", { value: r.label, label: `${fmt(r.records)} records` })));
+  $("commune").title = "Type a name and pick a commune: the map goes there and only records made inside it are kept";
+  $("river").title = `Type a name and pick a river or stream: only records made within ${area.riverM} m of it are kept`;
+  pickField("commune", geo.communes); pickField("river", rivers);
+  document.querySelectorAll("[data-area]").forEach(node => { node.hidden = false; });
+}
+
+const state = { species: [], selected: null, placed: null, point: null, radius: 5, presence: "",
+                assessment: null, timeline: null, viewing: null, request: 0 };
+
+$("radius-tip").replaceWith(...info("the radius",
+  "Prey, competitors, predators and records are counted inside this circle. Release the slider to update the results."));
+
+/* ------------------------------------------------------------------ species tiles */
+function tileMeta(c) {
+  const lu = c.in_luxembourg;
+  return lu.records ? `${cap(c.group)}, ${plural(lu.records, "record")} since ${lu.first_year ?? "?"}` : `${cap(c.group)}, not yet here`;
+}
+
+// A photo from the records (https only). One that fails to load is removed.
+// "Name, iNaturalist, http://creativecommons.org/licenses/by-nc/4.0/" -> name, source and a short licence
+function credit(photo) {
+  const parts = (photo.credit || "").split(/,\s*/).filter(Boolean);
+  const url = parts.find(p => /^https?:/.test(p));
+  const rest = parts.filter(p => p !== url);
+  const m = (url || "").match(/licenses\/([a-z-]+)\/([\d.]+)/i);
+  const licence = m ? `CC ${m[1].toUpperCase()} ${m[2]}` : /publicdomain\/zero/i.test(url || "") ? "CC0" : /publicdomain/i.test(url || "") ? "public domain" : null;
+  const source = rest.length > 1 && /inaturalist|observation\.org|naturgucker/i.test(rest[rest.length - 1]) ? rest.pop() : null;
+  return { name: rest.join(", ") || "Unknown", source, licence,
+           text: [rest.join(", "), source].filter(Boolean).join(", ") + (licence ? ` (${licence})` : "") };
+}
+
+function photoImg(photo, alt, size, className = "thumb") {
+  const img = el("img", { src: photo.url, alt, loading: "lazy", decoding: "async", className,
+                          width: size, height: size, referrerPolicy: "no-referrer", draggable: false });
+  img.addEventListener("error", () => img.remove());
+  return img;
+}
+// A photo that opens its reference (the record it comes from, else the image itself) in a new tab
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : null;
+function photoLink(photo, alt, size, className = "thumb") {
+  const img = photoImg(photo, alt, size, className);
+  const link = el("a", { href: safeUrl(photo.link) || photo.url, target: "_blank", rel: "noopener noreferrer",
+                         className: "photo-link", title: `Open the source of this photo. ${credit(photo).text}`, draggable: false });
+  img.addEventListener("error", () => link.remove());
+  link.append(img);
+  return link;
+}
+
+const WORTH_TEXT = "Suggested first tries: not yet here but common next door with at least 5 of its prey living in Luxembourg " +
+                   "(plants: very common next door), or already here with at least 5 known prey here.";
+
+function renderTiles() {
+  const q = $("q").value.trim().toLowerCase();
+  const group = $("group").value;
+  const shown = state.species.filter(c => {
+    if (group && c.group !== group) return false;
+    if (state.presence === "here" && !c.in_luxembourg.records) return false;
+    if (state.presence === "new" && c.in_luxembourg.records) return false;
+    if (!q) return true;
+    return [c.name, c.scientific_name, ...Object.values(c.common_names)].some(n => n && n.toLowerCase().includes(q));
+  });
+  const worth = shown.filter(c => c.worth_testing).length;
+  $("tile-count").textContent = shown.length ? `${plural(shown.length, "species", "species")}, ${worth} worth testing`
+                                             : "No match. Clear the search or pick another group.";
+  const focusIndex = Math.max(0, shown.findIndex(c => c.name === state.selected?.name));
+  $("tiles").replaceChildren(...shown.map((c, i) => {
+    const selected = state.selected?.name === c.name;
+    const reasonId = `reason-${i}`;
+    const button = el("button", { type: "button", draggable: true, className: "tile", tabIndex: i === focusIndex ? 0 : -1,
+                                  attrs: { "aria-pressed": String(selected), "aria-describedby": c.reason ? reasonId : null } },
+      el("span", { className: "text" },
+        el("span", { className: "common", textContent: c.common_name }),
+        el("span", { className: "sci", textContent: c.name }),
+        el("span", { className: "meta" },
+          el("span", { textContent: tileMeta(c) }),
+          c.worth_testing ? el("span", { className: "mark worth", textContent: "Worth testing" }) : null)),
+      c.photo ? el("span", { className: "thumb-space", attrs: { "aria-hidden": "true" } }) : null);
+    button.dataset.name = c.name;
+    button.addEventListener("click", () => select(c));
+    button.addEventListener("dragstart", event => {
+      event.dataTransfer.setData("text/plain", c.name);
+      event.dataTransfer.effectAllowed = "copy";
+      button.classList.add("dragging");
+      dragging = c;
+      $("map-wrap").classList.add("armed");
+      showHint(`Drop the ${c.common_name.toLowerCase()} on the map`);
+    });
+    button.addEventListener("dragend", () => {
+      button.classList.remove("dragging");
+      dragging = null;
+      $("map-wrap").classList.remove("armed", "over");
+      updateHints();
+    });
+    return el("li", { className: c.photo ? "with-photo" : "" }, button,
+      c.photo ? photoLink(c.photo, `Photo of the ${c.common_name.toLowerCase()}, opens its source`, 56, "thumb tile-thumb") : null,
+      c.reason ? el("span", { id: reasonId, hidden: true, textContent: c.reason }) : null);
+  }));
+}
+
+// Arrow keys move between tiles, so the long list is a single Tab stop
+$("tiles").addEventListener("keydown", event => {
+  const tiles = [...$("tiles").querySelectorAll(".tile")];
+  const i = tiles.indexOf(document.activeElement);
+  if (i < 0) return;
+  const next = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: tiles.length - 1 }[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  const target = tiles[Math.max(0, Math.min(tiles.length - 1, next))];
+  tiles.forEach(t => { t.tabIndex = t === target ? 0 : -1; });
+  target.focus();
+});
+
+function select(c) {
+  state.selected = c;
+  renderTiles();
+  [...document.querySelectorAll(".tile")].find(t => t.dataset.name === c.name)?.focus({ preventScroll: true });
+  const box = $("map-wrap").getBoundingClientRect();     // on a phone the map is below the list: bring it into view
+  if (box.bottom < 80 || box.top > innerHeight - 80) {
+    $("map-wrap").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+  }
+  $("place-centre").disabled = false;
+  $("place-centre").textContent = `Place the ${c.common_name.toLowerCase()} at map centre`;
+  updateHints();
+  announce(`${c.common_name} selected. Click the map, or press Enter on the map to place it at the centre.`);
+  postState();
+}
+
+function showHint(text) { $("drop-hint").textContent = text; $("drop-hint").hidden = false; }
+function updateHints() {
+  const waiting = state.selected && state.selected !== state.placed;
+  if (waiting && !dragging) showHint(`Click the map to place the ${state.selected.common_name.toLowerCase()}`);
+  else if (!dragging) $("drop-hint").hidden = true;
+  $("crosshair").hidden = !(state.selected && (waiting || document.activeElement === $("map")));
+}
+
+/* drag and drop onto the map */
+let dragging = null, dragDepth = 0;
+const wrap = $("map-wrap");
+wrap.addEventListener("dragenter", event => {
+  if (!dragging) return;
+  event.preventDefault(); dragDepth++;
+  wrap.classList.add("over");
+  showHint(`Release to place the ${dragging.common_name.toLowerCase()} here`);
+});
+wrap.addEventListener("dragover", event => { if (dragging) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } });
+wrap.addEventListener("dragleave", () => {
+  if (!dragging) return;
+  if (--dragDepth <= 0) { dragDepth = 0; wrap.classList.remove("over"); showHint(`Drop the ${dragging.common_name.toLowerCase()} on the map`); }
+});
+wrap.addEventListener("drop", event => {
+  event.preventDefault(); dragDepth = 0;
+  wrap.classList.remove("over", "armed");
+  const name = event.dataTransfer.getData("text/plain");
+  const c = state.species.find(s => s.name === name) || dragging;
+  if (!c) return;
+  state.selected = c; renderTiles();
+  $("place-centre").disabled = false;
+  introduce(c, map.mouseEventToLatLng(event));
+});
+
+/* click, tap or keyboard */
+map.on("click", event => { if (state.selected) introduce(state.selected, event.latlng); });
+$("map").addEventListener("keydown", event => {
+  if (event.key === "Enter" && event.target === $("map") && state.selected) { event.preventDefault(); introduce(state.selected, map.getCenter()); }
+});
+$("map").addEventListener("focus", updateHints);
+$("map").addEventListener("blur", updateHints);
+$("place-centre").addEventListener("click", () => state.selected && introduce(state.selected, map.getCenter()));
+
+function pinIcon(c, landed) {
+  const node = el("div", { className: "drop-pin" + (landed ? " landed" : "") },
+    el("span", { className: "ring" }), el("span", { className: "dot" }),
+    el("span", { className: "tag", textContent: c.common_name }));
+  return L.divIcon({ html: node, className: "", iconSize: [0, 0] });
+}
+
+function growCircle(target) {
+  if (reduceMotion.matches) { circle.setRadius(target); return; }
+  const start = performance.now(), duration = 450;
+  const step = now => {
+    const t = Math.min(1, (now - start) / duration);
+    circle.setRadius(target * (1 - Math.pow(1 - t, 3)));
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function introduce(c, latlng) {
+  const isNew = !state.placed || state.placed.name !== c.name || !state.point;
+  state.placed = c;
+  state.point = L.latLng(latlng.lat, latlng.lng);
+  if (pin) pin.remove();
+  // the marker is not a tab stop: moving it by keyboard is done by moving the map and pressing Enter
+  pin = L.marker(state.point, { icon: pinIcon(c, true), draggable: true, keyboard: false, zIndexOffset: 1000 }).addTo(map);
+  pin.on("dragend", () => {
+    state.point = pin.getLatLng(); circle.setLatLng(state.point); assess();
+  });
+  if (!circle) {
+    circle = L.circle(state.point, { radius: 0, color: "#14211d", weight: 1.5, dashArray: "4 4",
+                                     fillColor: "#2f6b4f", fillOpacity: 0.06, interactive: false }).addTo(map);
+  } else {
+    circle.setLatLng(state.point);
+  }
+  growCircle(state.radius * 1000);
+  updateHints();
+  announce(`${c.common_name} placed at ${coords(state.point.lat, state.point.lng)}. Loading results.`);
+  assess();
+  if (isNew) { clearViewing(); loadSquares(); $("findings").scrollTop = 0; }
+}
+const coords = (lat, lon) => `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E`;
+
+$("radius").addEventListener("input", () => {
+  state.radius = Number($("radius").value);
+  $("radius-out").textContent = km(state.radius);
+  $("radius").setAttribute("aria-valuetext", km(state.radius));
+  if (circle) circle.setRadius(state.radius * 1000);
+});
+$("radius").addEventListener("change", () => { updateFiltersBadge(); if (state.point) assess(); });
+
+/* ------------------------------------------------------------------ assess */
+async function assess() {
+  const mine = ++state.request;
+  const c = state.placed, p = state.point;
+  $("intro").hidden = true; $("map-notice").hidden = true;
+  $("loading").hidden = false;
+  $("result").setAttribute("aria-busy", "true");
+  try {
+    const data = await get("/assess", { species: c.name, lat: p.lat.toFixed(5), lon: p.lng.toFixed(5), radius_km: state.radius });
+    if (mine !== state.request) return;
+    state.assessment = data;
+    tips.close();
+    renderAssessment(data);
+    drawNearest(data);
+    drawStrong().catch(() => {});
+    showNearestAbroad(data, mine);
+    const ind = data.indicator;
+    postState();
+    announce(`Results for the ${data.species.common_name.toLowerCase()}: ${data.place ? data.place.sentence + " " : ""}establishment indicator ${ind.score} out of 100, ${ind.band}. ` +
+             (data.diet.applicable && data.diet.known ? `${preyLine(data.diet)}.` : ""));
+  } catch (error) {
+    if (mine !== state.request) return;
+    $("result").replaceChildren();
+    $("result").hidden = true;
+    $("intro").hidden = false;
+    $("map-notice").textContent = error.message;
+    $("map-notice").hidden = false;
+    nearLayer.clearLayers();
+    // nothing was placed: take the marker and circle away so the map does not show a point without results
+    if (pin) { pin.remove(); pin = null; }
+    if (circle) { circle.remove(); circle = null; }
+    clearViewing();
+    loadSquares.run = (loadSquares.run || 0) + 1;
+    state.point = null; state.placed = null; state.assessment = null; state.timeline = null;
+    squaresLayer.clearLayers(); updateKey();
+    drawStrong().catch(() => {});
+    postState();
+    updateHints();
+  } finally {
+    if (mine === state.request) { $("loading").hidden = true; $("result").removeAttribute("aria-busy"); }
+  }
+}
+
+function marks(item) {
+  const out = [];
+  if (item.iucn) out.push(el("span", { className: "mark" + (THREAT.includes(item.iucn) ? " threat" : ""), textContent: item.iucn }));
+  // threatened on another list than the one shown (e.g. the 2001 museum labels)
+  const other = (item.statuses || []).find(s => THREAT.includes(s.category) && s.category !== item.iucn);
+  if (other && !THREAT.includes(item.iucn)) out.push(el("span", { className: "mark threat-other", textContent: `was ${other.category}` }));
+  if (item.protected) out.push(el("span", { className: "mark protected", textContent: "protected" }));
+  if (item.invasive) out.push(el("span", { className: "mark invasive", textContent: "invasive" }));
+  if (item.match === "genus") out.push(el("span", { className: "mark genus", textContent: "genus match" }));
+  if (item.field_study) out.push(el("span", { className: "mark field", textContent: "field study" }));
+  return out;
+}
+
+// One line per mark, for the tooltip of a row
+function markLines(item) {
+  const other = (item.statuses || []).find(s => THREAT.includes(s.category) && s.category !== item.iucn);
+  return [
+    item.iucn ? `${iucnText(item.iucn)}${item.iucn_label ? ` (${item.iucn_label})` : ""}` : null,
+    other && !THREAT.includes(item.iucn) ? `Was ${other.category}: ${other.label}.` : null,
+    item.protected ? MARK_TEXT.protected : null,
+    item.invasive ? MARK_TEXT.invasive : null,
+    item.match === "genus" ? `Genus match: GloBI names only the genus ${item.globi_name}.` : null,
+    item.field_study ? fieldLine(item.field_study) : null,
+  ];
+}
+
+// A key to the marks that appear in a list, each one explaining itself
+function legend(items) {
+  const codes = [...new Set(items.map(i => i.iucn).filter(Boolean))]
+    .sort((a, b) => ["CR", "EN", "VU", "NT", "LC", "DD", "RE", "NE", "NA"].indexOf(a) - ["CR", "EN", "VU", "NT", "LC", "DD", "RE", "NE", "NA"].indexOf(b));
+  const parts = codes.map(code => term(code, iucnText(code), "mark" + (THREAT.includes(code) ? " threat" : "")));
+  if (items.some(i => (i.statuses || []).some(s => THREAT.includes(s.category) && s.category !== i.iucn) && !THREAT.includes(i.iucn)))
+    parts.push(term("was …", MARK_TEXT.was, "mark threat-other"));
+  if (items.some(i => i.protected)) parts.push(term("protected", MARK_TEXT.protected, "mark protected"));
+  if (items.some(i => i.invasive)) parts.push(term("invasive", MARK_TEXT.invasive, "mark invasive"));
+  if (items.some(i => i.match === "genus")) parts.push(term("genus match", MARK_TEXT.genus, "mark genus"));
+  if (items.some(i => i.field_study)) parts.push(term("field study", MARK_TEXT.field, "mark field"));
+  return parts.length ? el("div", { className: "legend" }, el("span", { textContent: "Key" }), parts) : null;
+}
+
+// Presence in a compact line; abundance in the tooltip. Never mixed up.
+function presenceShort(m) {
+  return `${plural(m.records, "record")}, ${plural(m.squares, "square")}${m.last_year ? `, last ${m.last_year}` : ""}`;
+}
+function presenceText(m) {
+  return `${plural(m.records, "record")} in ${plural(m.squares, "2 km square")}` +
+         (m.years_with_records ? ` over ${plural(m.years_with_records, "year")}` : "") +
+         (m.first_year && m.last_year && m.first_year !== m.last_year ? ` (${m.first_year}–${m.last_year})` : m.last_year ? ` (${m.last_year})` : "");
+}
+function abundanceText(m) {
+  if (!m.records_with_count) return "No record carries a count.";
+  return `${plural(m.individuals_counted, "individual")} counted on ${fmt(m.records_with_count)} of ${plural(m.records, "record")}.`;
+}
+
+function taxonButton(item, facts, extra = []) {
+  const marksEl = el("span", { className: "marks" }, extra, marks(item));
+  const button = el("button", { type: "button", className: "row-btn" },
+    el("span", { className: "name" }, el("span", { className: "sci", textContent: binomialOf(item.scientific_name) })),
+    marksEl,
+    el("span", { className: "facts", textContent: facts }),
+    item.photo ? el("span", { className: "thumb-space", attrs: { "aria-hidden": "true" } }) : null);
+  button.addEventListener("click", () => showOnMap(item));
+  const content = lines(
+    el("span", { className: "sci", textContent: item.scientific_name }),
+    ...markLines(item), item.reason,
+    `In the circle: ${presenceText(item)}.`, abundanceText(item),
+    item.photo ? `Photo: ${credit(item.photo).text}` : null,
+    "Select to show its records on the map as dots; select again to hide them.");
+  return el("li", { className: item.photo ? "with-photo" : "" }, tipped(button, content, { anchor: marksEl.childElementCount ? marksEl : button }),
+    item.photo ? photoLink(item.photo, `Photo of ${binomialOf(item.scientific_name)}, opens its source`, 40, "thumb row-thumb") : null);
+}
+
+// The first few rows, and a button that shows all of them and then closes the list again
+function listWithMore(items, render, first = 8) {
+  const list = el("ul", { className: "list" }, items.slice(0, first).map(render));
+  if (items.length <= first) return [list];
+  const toggle = el("button", { type: "button", className: "btn quiet more", attrs: { "aria-expanded": "false" },
+                                textContent: `Show all ${fmt(items.length)}` });
+  let rest = null;
+  toggle.addEventListener("click", () => {
+    const open = toggle.getAttribute("aria-expanded") === "true";
+    if (open) {
+      rest.forEach(node => node.remove());
+      toggle.textContent = `Show all ${fmt(items.length)}`;
+      // keep the button where the reader is: the list just got shorter above it
+      toggle.scrollIntoView({ block: "nearest" });
+    } else {
+      rest = rest || items.slice(first).map(render);
+      list.append(...rest);
+      toggle.textContent = `Show fewer (first ${first})`;
+      rest[0]?.querySelector("button")?.focus();
+    }
+    toggle.setAttribute("aria-expanded", String(!open));
+  });
+  return [list, toggle];
+}
+
+// The indicator's parts as a radar: one spoke per part, 0 at the centre, full value at the edge
+const RADAR_LABEL = { prey: "Food", proximity: "Nearby", climate: "Next door", competition: "Competition", predators: "Predators" };
+function radar(components) {
+  const NS = "http://www.w3.org/2000/svg", R = 92, n = components.length;
+  const svgEl = (tag, attrs = {}, text) => {
+    const node = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const angle = i => -Math.PI / 2 + i * 2 * Math.PI / n;
+  const at = (i, r) => [r * Math.cos(angle(i)), r * Math.sin(angle(i))];
+  const poly = r => components.map((_, i) => at(i, r).map(v => v.toFixed(1)).join(",")).join(" ");
+  const svg = svgEl("svg", { viewBox: "-170 -128 340 250", class: "radar", role: "img",
+    "aria-label": "Parts of the indicator: " + components.map(c =>
+      `${RADAR_LABEL[c.key] || c.label} ${c.value === null ? "left out" : c.points + " of " + c.max_points + " points"}`).join(", ") });
+  [0.25, 0.5, 0.75].forEach(f => svg.append(svgEl("polygon", { class: "ring", points: poly(R * f) })));
+  svg.prepend(svgEl("polygon", { class: "ring outer", points: poly(R) }));
+  components.forEach((c, i) => {
+    const [x, y] = at(i, R);
+    svg.append(svgEl("line", { class: "spoke" + (c.value === null ? " off" : ""), x1: 0, y1: 0, x2: x.toFixed(1), y2: y.toFixed(1) }));
+  });
+  const shapePts = components.map((c, i) => at(i, R * Math.max(0.03, c.value ?? 0)));
+  svg.append(svgEl("polygon", { class: "shape", points: shapePts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ") }));
+  components.forEach((c, i) => {
+    if (c.value !== null) {
+      const [x, y] = shapePts[i];
+      const dot = svgEl("circle", { class: "dot", cx: x.toFixed(1), cy: y.toFixed(1), r: 4 });
+      dot.append(svgEl("title", {}, `${c.label}: ${c.points} of ${c.max_points} points`));
+      svg.append(dot);
+    }
+    const [x, y] = at(i, R + 16);
+    const anchor = Math.abs(x) < 8 ? "middle" : x > 0 ? "start" : "end";
+    const label = svgEl("text", { x: x.toFixed(1), y: (y + (y > 8 ? 10 : y < -8 ? -2 : 4)).toFixed(1), "text-anchor": anchor,
+                                  class: c.value === null ? "off" : "" }, RADAR_LABEL[c.key] || c.label);
+    label.append(svgEl("tspan", { class: "v" }, c.value === null ? " n/a" : ` ${c.points}/${c.max_points}`));
+    svg.append(label);
+  });
+  return svg;
+}
+
+// A section of the results. Its title is a button that folds and unfolds it; the choice is kept per section
+// (localStorage), so a section closed once stays closed for the next species.
+function sheet(title, head, ...children) {
+  const key = "invader.fold." + title;
+  let folded = false;
+  try { folded = localStorage.getItem(key) === "1"; } catch (_) { /* no storage */ }
+  const id = `sec-${sheet.count = (sheet.count || 0) + 1}`;
+  const body = el("div", { className: "sheet-body", id }, children);
+  const button = el("button", { type: "button", className: "fold", attrs: { "aria-expanded": String(!folded), "aria-controls": id } },
+    el("span", { className: "chevron", attrs: { "aria-hidden": "true" } }), title);
+  const section = el("section", { className: "sheet" }, el("div", { className: "sheet-head" }, el("h3", {}, button), head), body);
+  const set = closed => {
+    button.setAttribute("aria-expanded", String(!closed));
+    body.hidden = closed;
+    section.classList.toggle("folded", closed);
+  };
+  set(folded);
+  button.addEventListener("click", () => {
+    const closed = button.getAttribute("aria-expanded") === "true";
+    set(closed);
+    try { localStorage.setItem(key, closed ? "1" : "0"); } catch (_) { /* no storage */ }
+  });
+  return section;
+}
+
+function componentLine(c, d) {
+  if (c.value === null) return c.key === "prey" && !d.diet.applicable ? "Left out for plants and algae" : "Left out: no diet data";
+  if (c.key === "prey") return preyLine(d.diet);
+  if (c.key === "proximity") {
+    const n = d.nearest_record;
+    return !n ? "Never recorded here" : n.distance_km <= d.point.radius_km ? "Recorded in the circle" : `Nearest record ${km(n.distance_km)} away`;
+  }
+  if (c.key === "climate") return `Recorded in ${NEIGHBOURS.filter(k => (d.neighbour_counts[k] || 0) >= 10).length} of 5 countries`;
+  if (c.key === "competition") return `${plural(d.competitors.items.length, "competitor")} in the circle`;
+  if (c.key === "predators") return `${plural(predatorSpecies(d), "known predator species", "known predator species")} in the circle`;
+  return "";
+}
+function predatorSpecies(d) {
+  return new Set(d.predators.nearby.filter(p => p.match === "species").map(p => p.scientific_name)).size;
+}
+// "10 of its 13 known prey species, plus 2 genera" - the same counts as the species column and the prey list
+function preyLine(diet) {
+  const g = diet.prey_genera_in_radius.length;
+  const word = (diet.prey || []).some(p => p.kingdom === "Plantae" || p.kingdom === "Fungi") ? "food" : "prey";
+  return `${fmt(diet.prey_species_in_radius)} of its ${fmt(diet.matched_in_luxembourg)} known ${word} species in the circle` +
+         (g ? `, plus ${plural(g, "genus", "genera")}` : "");
+}
+const COMPONENT_TIP = {
+  prey: "More known prey recorded in the circle raises it. Genus-only matches count half.",
+  proximity: "A nearby population raises it: full points inside the circle, less with distance.",
+  climate: "A stand-in for climate: records in more of Luxembourg and its neighbours raise it. Not a climate model.",
+  competition: "Points are for having FEW competitors: other invasive species of the same group or diet in the circle lower it.",
+  predators: "Points are for having FEW predators: credible predator species (GloBI: carnivores, birds of prey, or links seen at least twice) recorded in the circle lower it.",
+};
+
+// Where the point falls: commune, nearest named river, Natura 2000. Context next to the score, not part of it.
+function landing(place) {
+  if (!place) return null;
+  const sites = place.sites.map(s => `${s.name}: Natura 2000 site, ${s.kind} (${s.code}).`);
+  return el("p", { className: "landing" }, place.sentence,
+    place.water_note ? [" ", el("span", { className: "water", textContent: place.water_note })] : null,
+    info("where it landed", lines(
+      "The commune that contains the point, the nearest named watercourse in a straight line, and the Natura 2000 sites around the point.",
+      ...sites, "From open maps of data.public.lu, simplified. Not part of the score.")));
+}
+
+// Field evidence: what a published diet study found, next to where both species are recorded here
+function fieldEvidence(d) {
+  const fe = d.field_evidence;
+  if (!fe || !fe.studies.length) return [];
+  const who = d.species.common_name.toLowerCase();
+  return fe.studies.map(st => {
+    const body = [el("p", { className: "facts-line", textContent: st.headline }),
+      el("p", { className: "ev-open" }, el("a", { className: "btn quiet", href: st.url, target: "_blank", rel: "noopener",
+        textContent: "Open the study", title: `${st.short_citation}: opens the publication in a new tab` }),
+        st.kind === "categories" ? null : el("span", { className: "note", textContent: " Select a prey to see the evidence on the map." }))];
+    let tally = null;
+    if (st.kind === "categories") {
+      const top = Math.max(...st.categories.map(c => c.value));
+      body.push(el("table", { className: "evidence" },
+        el("caption", { className: "visually-hidden", textContent: `Food found in ${st.denominator_label}, percent of ${fmt(st.denominator)}` }),
+        el("thead", {}, el("tr", {}, el("th", { scope: "col", textContent: "Food" }),
+          el("th", { scope: "col", className: "share" }, term(`Of ${fmt(st.denominator)} stomachs`, st.metric)))),
+        el("tbody", {}, st.categories.map(c => el("tr", {},
+          el("th", { scope: "row" }, c.category, c.note ? el("span", { className: "cat-note", textContent: cap(c.note) }) : null),
+          el("td", { className: "share" }, el("i", { attrs: { "aria-hidden": "true" } }, el("b", { style: `width: ${100 * c.value / Math.max(top, 100)}%` })),
+            `${c.value.toLocaleString("en-GB", { minimumFractionDigits: 1 })}%`))))));
+    } else {
+      tally = el("span", { className: "tally", textContent: `${fmt(st.prey.length + st.other_taxa.length)} prey taxa` });
+      const row = p => {
+        const one = p.taxon_id !== null && p.in_luxembourg;
+        const label = el("span", { className: "sci", textContent: p.taxon });
+        const name = one ? el("button", { type: "button", className: "ev-name" }, label)
+                         : el("span", { className: "ev-name", attrs: { tabindex: "0" } }, label);
+        if (one) name.addEventListener("click", () => showOnMap({ taxon_id: p.taxon_id, scientific_name: p.scientific_name }));
+        const tags = [...marks(p), p.birds_directive_annex_i ? el("span", { className: "mark protected", textContent: "Annex I" }) : null].filter(Boolean);
+        const tip = lines(
+          el("span", { className: "sci", textContent: p.scientific_name }),
+          `DNA found in ${fmt(p.samples)} of ${fmt(p.of)} ${st.denominator_label}.`,
+          p.ambiguous ? "The method cannot tell these two species apart." : null,
+          p.in_luxembourg ? `In Luxembourg: ${plural(p.records, "record")} in ${plural(p.squares, "2 km square")}; ${fmt(p.shared_squares)} of them also have ${who} records.`
+                          : "Not recorded in Luxembourg in the museum data.",
+          `In the circle: ${plural(p.records_in_radius, "record")} in ${plural(p.squares_in_radius, "square")}, ${fmt(p.shared_squares_in_radius)} shared with the ${who}.`,
+          ...markLines(p), p.birds_directive_annex_i ? "Annex I of the EU Birds Directive." : null,
+          one ? "Select to show its records on the map as dots; select again to hide them." : null);
+        return el("tr", {},
+          el("th", { scope: "row" }, tipped(name, tip), tags.length ? el("span", { className: "ev-marks" }, tags) : null),
+          el("td", { className: "share" }, el("i", { attrs: { "aria-hidden": "true" } }, el("b", { style: `width: ${100 * p.share}%` })),
+            `${fmt(p.samples)} of ${fmt(p.of)}`),
+          el("td", { className: "num" }, !p.in_luxembourg ? el("span", { className: "of", textContent: "not recorded" })
+            : one ? (() => {
+                const see = el("button", { type: "button", className: "ev-see",
+                  title: `Show on the map where ${binomialOf(p.scientific_name)} and the ${who} were both recorded`,
+                  attrs: { "aria-label": `${fmt(p.shared_squares)} of ${fmt(p.squares)} squares shared: show them on the map` } },
+                  el("b", { textContent: fmt(p.shared_squares) }), el("span", { className: "of", textContent: ` of ${fmt(p.squares)}` }),
+                  el("span", { className: "ev-go", textContent: "See on map" }));
+                see.addEventListener("click", () => showEvidenceOnMap(p, d.species));
+                return see;
+              })()
+            : [el("b", { textContent: fmt(p.shared_squares) }), el("span", { className: "of", textContent: ` of ${fmt(p.squares)}` })]));
+      };
+      const first = 8;
+      const tbody = el("tbody", {}, st.prey.slice(0, first).map(row));
+      body.push(el("table", { className: "evidence" },
+        el("caption", { className: "visually-hidden", textContent: `Prey found in ${who} droppings, and where each is recorded with the ${who} in Luxembourg` }),
+        el("thead", {}, el("tr", {}, el("th", { scope: "col", textContent: "Prey" }),
+          el("th", { scope: "col", className: "share" }, term("Droppings", st.metric)),
+          el("th", { scope: "col", className: "num" }, term("Shared squares, all Luxembourg",
+            `2 km squares in Luxembourg where both the prey and the ${who} were recorded, out of the prey's squares. The ${who} is recorded in ${fmt(st.species_squares)} squares.`)))),
+        tbody));
+      if (st.prey.length > first) {
+        const more = el("button", { type: "button", className: "btn quiet more", textContent: `Show all ${fmt(st.prey.length)}` });
+        more.addEventListener("click", () => {
+          tbody.append(...st.prey.slice(first).map(row));
+          more.remove();
+          tbody.children[first]?.querySelector(".ev-name")?.focus();
+        });
+        body.push(more);
+      }
+      if (st.other_taxa.length) body.push(el("p", { className: "note", textContent:
+        `Also found, named only to genus or group: ${st.other_taxa.map(o => `${o.taxon.replace(/ sp\.$/, "")} (${o.samples})`).join(", ")}.` }));
+    }
+    body.push(el("p", { className: "note", textContent: st.kind === "categories"
+      ? "Stomach contents show what was eaten, not how many animals were killed. One study, from Germany."
+      : "Droppings show what was eaten, not how many animals were killed. Vertebrates only; one study, two forests." }));
+    body.push(el("p", { className: "credits" }, "Source: ",
+      el("a", { href: st.url, target: "_blank", rel: "noopener", textContent: `${st.short_citation}, doi:${st.doi}` }),
+      st.licence && st.licence !== "Not confirmed" ? `. ${st.licence}.` : ". Figures only, with citation."));
+    return sheet("Field evidence", [info("the field evidence", lines(
+      st.citation, `${cap(st.method)}. ${st.region}, ${st.period}.`, st.metric, st.not, ...st.caveats, "Context only: not part of the score.")), tally], body);
+  });
+}
+
+// The species as a whole: its records in Luxembourg and how many of its known prey species live here
+function speciesFigures(d) {
+  const lu = d.species_in_luxembourg || {}, diet = d.diet;
+  const figs = [el("div", { className: "fig" }, el("b", { textContent: fmt(lu.records || 0) }),
+    el("span", {}, lu.records ? `${lu.records === 1 ? "record" : "records"} in Luxembourg${lu.first_year ? ` since ${lu.first_year}` : ""}` : "records: not yet in Luxembourg"))];
+  if (diet.applicable && diet.known) figs.push(el("div", { className: "fig" }, el("b", { textContent: fmt(diet.matched_in_luxembourg) }),
+    el("span", {}, "known prey species in Luxembourg", info("the known prey", lines(
+      `GloBI lists ${fmt(diet.globi_names)} prey names for it. ${fmt(diet.matched_in_luxembourg)} of them are species recorded somewhere in Luxembourg.`,
+      "Prey that GloBI names only as a genus are not in this number; the list below shows them apart.")))));
+  return el("div", { className: "figures" }, figs);
+}
+
+// Typical companions: the species most tied to the squares where the invasive species is recorded (IndVal).
+// Fetched once per species, after the assessment, so the assessment itself is not slowed down.
+const companionRequests = new Map();
+function companionsOf(name) {
+  if (!companionRequests.has(name)) {
+    const request = get("/companions", { species: name });
+    request.catch(() => companionRequests.delete(name));
+    companionRequests.set(name, request);
+  }
+  return companionRequests.get(name);
+}
+const pct = share => `${Math.round(100 * share)}%`;
+function companionRow(c, data, who) {
+  const item = { ...c, invasive: c.eu_invasive };
+  const name = el("button", { type: "button", className: "ev-name" }, el("span", { className: "sci", textContent: binomialOf(c.scientific_name) }));
+  name.addEventListener("click", () => showOnMap({ taxon_id: c.taxon_id, scientific_name: c.scientific_name }));
+  const tags = [...marks(item), c.known_prey ? el("span", { className: "mark field", textContent: "known prey" }) : null].filter(Boolean);
+  const tip = lines(
+    el("span", { className: "sci", textContent: c.scientific_name }),
+    `Recorded in ${fmt(c.squares_shared)} of the ${fmt(data.species_squares)} squares with the ${who} (${pct(c.fidelity)}) and in ${fmt(c.squares_elsewhere)} of the ${fmt(data.other_squares)} other well-surveyed squares (${pct(c.share_elsewhere)}).`,
+    `Specificity ${c.specificity.toFixed(2)}, indicator value ${c.indval.toFixed(2)} (0 to 1), p = ${c.p}.`,
+    ...markLines(item),
+    c.known_prey ? `Known prey of the ${who} (${c.prey_evidence.join(" and ")}). Sharing squares does not show how much is eaten.` : null,
+    c.photo ? `Photo: ${credit(c.photo).text}` : null,
+    "Select to show its records on the map as dots; select again to hide them.");
+  return el("li", {},
+    el("div", {},
+      el("div", { className: "comp-head" }, tipped(name, tip), tags.length ? el("span", { className: "ev-marks" }, tags) : null),
+      el("div", { className: "comp-read" }, "in ", el("b", { textContent: pct(c.fidelity) }), ` of its squares · ${pct(c.share_elsewhere)} of other squares`),
+      el("div", { className: "comp-bars", attrs: { "aria-hidden": "true" } },
+        el("i", {}, el("b", { style: `width: ${100 * c.fidelity}%` })),
+        el("i", { className: "rest" }, el("b", { style: `width: ${100 * c.share_elsewhere}%` })))),
+    c.photo ? photoLink(c.photo, `Photo of ${binomialOf(c.scientific_name)}, opens its source`, 40) : null);
+}
+function companionsBody(data, who) {
+  if (!data.enough) return [el("p", { className: "nothing", textContent: "Too few records in Luxembourg to tell." }),
+    el("p", { className: "note", textContent: `The ${who} is recorded in ${plural(data.species_squares, "well-surveyed 2 km square")}; at least ${data.thresholds.min_squares_of_the_species} are needed.` })];
+  const t = data.thresholds;
+  return [
+    el("p", { className: "facts-line" }, data.weak
+      ? `No strong companions: the ${who} lives in all kinds of places. The closest ones:`
+      : `Species recorded mostly in the same 2 km squares as the ${who}.`,
+      info("typical companions", lines(
+        `${fmt(data.species_squares)} of the ${fmt(data.well_surveyed_squares)} well-surveyed 2 km squares (${t.min_records_per_square} records or more) have ${who} records.`,
+        `Each of the ${fmt(data.taxa_tested)} species found in at least ${t.min_squares_per_taxon} such squares is compared: its share of the ${who}'s squares against its share of the other squares.`,
+        `Listed: in at least half of its squares, at least 1.5 times as frequent there as elsewhere, and unlikely by chance (p below ${t.max_p}, ${t.permutations} shuffles). ${data.weak ? "None passes here." : `${fmt(data.passing)} pass; the strongest are shown.`}`,
+        "Indicator value method: Dufrêne & Legendre (1997), Ecological Monographs 67: 345–366.",
+        "Not part of the score. More under “How this is calculated”."))),
+    el("div", { className: "legend" }, el("span", { textContent: "Bars" }),
+      el("span", {}, el("span", { className: "swatch" }), `squares with the ${who}`),
+      el("span", {}, el("span", { className: "swatch rest" }), "other squares")),
+    ...listWithMore(data.companions, c => companionRow(c, data, who), 6).map((node, i) => {
+      if (i === 0) node.classList.add("companions");
+      return node;
+    }),
+    el("p", { className: "note", textContent: "Sharing a square is not evidence of harm, and well-watched species score higher." }),
+    (data.companions.length >= 4 && data.companions.filter(c => c.kingdom === "Plantae").length >= 0.6 * data.companions.length)
+      ? el("p", { className: "note", textContent: `Mostly plants of one kind of habitat: this probably shows where the ${who} was surveyed (camera traps and monitoring in such places) more than what it prefers.` })
+      : null,
+  ].filter(Boolean);
+}
+function companionsSheet(d) {
+  const who = d.species.common_name.toLowerCase();
+  const body = el("div", { attrs: { "aria-busy": "true" } }, el("p", { className: "nothing", textContent: "Comparing the squares…" }));
+  const tally = el("span", { className: "tally" });
+  companionsOf(d.species.name).then(data => {
+    if (state.assessment?.species.name === data.species.name) { state.companions = data; postState(); }
+    if (data.enough && !data.weak) tally.textContent = fmt(data.companions.length);
+    body.replaceChildren(...companionsBody(data, who));
+  }).catch(error => {
+    body.replaceChildren(el("p", { className: "nothing", textContent: `Could not compare the squares: ${error.message}.` }));
+  }).finally(() => body.removeAttribute("aria-busy"));
+  return sheet("Typical companions", tally, body);
+}
+
+// The results in four plain sentences, before the detail: is it here, would it settle and why, who is exposed,
+// what was actually observed. Built only from figures shown further down.
+function inShort(d) {
+  const who = d.species.common_name.toLowerCase(), ind = d.indicator, r = km(d.point.radius_km);
+  const here = d.species_in_radius ? d.species_in_radius.records : 0;
+  const inLu = d.species_in_luxembourg ? d.species_in_luxembourg.records : 0;
+  const items = [];
+  const place = d.place && d.place.commune ? ` around ${d.place.commune.name}` : "";
+  items.push(here ? `Already established${place}: ${plural(here, "record")} within ${r}.`
+    : inLu ? `Present in Luxembourg (${plural(inLu, "record")}) but not within ${r} of this point` +
+             (d.nearest_record ? `; the nearest record is ${km(d.nearest_record.distance_km)} away.` : ".")
+    : "Not recorded in Luxembourg yet.");
+  const words = { prey: ["plenty of food", "little food"], proximity: ["it is already nearby", "no population nearby"],
+                  climate: ["it is recorded in the neighbouring countries", "it is hardly recorded in the neighbouring countries"],
+                  competition: ["few competitors", "several competitors"], predators: ["few predators", "many possible predators"] };
+  const parts = ind.components.filter(c => c.value !== null && words[c.key]);
+  const helps = parts.filter(c => c.value >= 0.8).map(c => words[c.key][0]);
+  const hinders = parts.filter(c => c.value <= 0.3).map(c => words[c.key][1]);
+  const list = a => a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
+  const verb = here ? "staying and spreading here" : "settling here";
+  items.push(`${ind.band === "high" ? `The records favour it ${verb}` : ind.band === "low" ? `The records do not favour it ${verb}`
+              : `The records are mixed on it ${verb}`} (${ind.score} out of 100)` +
+    (helps.length ? `: ${list(helps)}` : "") + (hinders.length ? `${helps.length ? "; against it," : ":"} ${list(hinders)}` : "") + ".");
+  const diet = d.diet;
+  if (diet && diet.applicable && diet.known && diet.prey && diet.prey.length) {
+    // the same count as the "What it could eat" header; examples are prey known to species, seen most recently
+    const threatened = diet.prey.filter(p => p.threatened);
+    const sure = threatened.filter(p => p.match !== "genus").sort((x, y) => (y.last_year || 0) - (x.last_year || 0));
+    const byGenus = threatened.length - sure.length;
+    const names = sure.filter(p => (p.last_year || 0) >= new Date().getFullYear() - 10).slice(0, 2).map(p => binomialOf(p.scientific_name));
+    items.push(el("span", {}, `It could feed on ${plural(diet.prey_species_in_radius ?? diet.prey.filter(p => p.match !== "genus").length, "known prey species", "known prey species")} recorded here` +
+      (threatened.length ? `; ${threatened.length} threatened species are among its possible prey` +
+        (byGenus ? ` (${byGenus} only as relatives of known prey)` : "") + (names.length ? ", such as " : "") : "."),
+      ...(threatened.length ? names.flatMap((n, i) => [i ? " and " : "", el("span", { className: "sci", textContent: n })]).concat(["."]) : [])));
+  }
+  const st = d.field_evidence && d.field_evidence.studies[0];
+  if (st && st.kind !== "categories" && st.prey && st.prey.length) {
+    const top = st.prey[0];
+    items.push(el("span", {}, "Observed, not only expected: a study just across the border found ",
+      el("span", { className: "sci", textContent: top.taxon }), ` in ${fmt(top.samples)} of ${fmt(top.of)} ${who} droppings.`));
+  } else if (st && st.kind === "categories") {
+    items.push("A diet study from Germany backs this with stomach contents (see Field evidence).");
+  }
+  return el("div", { className: "in-short" },
+    el("h4", { textContent: "In short" }),
+    el("ul", {}, items.map(item => el("li", {}, item))),
+    el("p", { className: "caveat", textContent: "Built from where species were recorded: a basis for discussion, not a prediction. Details below." }));
+}
+
+function renderAssessment(d) {
+  const sp = d.species, ind = d.indicator;
+  const photos = (sp.photos || []);
+  const credits = photos.map(credit);
+  const names = [...new Set(credits.map(c => c.name))];
+  const who = el("div", { className: "who-line" },
+    el("h3", { className: "common", textContent: sp.common_name }),
+    el("span", { className: "sci", textContent: sp.name }),
+    el("p", { className: "where" }, `${coords(d.point.lat, d.point.lon)}, within ${km(d.point.radius_km)}`,
+      info("moving the point", "Drag the marker, click elsewhere on the map, or focus the map, move it with the arrow keys and press Enter."),
+      el("span", { className: "trend-line", id: "trend-line" })),
+    speciesFigures(d),
+    inShort(d),
+    el("div", { id: "absent-box" }),
+    photos.length ? el("div", { className: "photo-strip" }, photos.map((p, i) =>
+      photoLink(p, `Photo ${i + 1} of ${photos.length}: ${sp.common_name}, by ${credits[i].name}; opens its source`, 160, ""))) : null,
+    photos.length ? el("p", { className: "photo-credit" }, `Photos: ${names.join(", ")}`,
+      info("the photo credits", lines(...credits.map((c, i) => `${i + 1}. ${c.text}`)))) : null);
+
+  // establishment indicator: the focal point
+  const chart = radar(ind.components);
+  const rows = ind.components.map(c => el("tr", {},
+    el("th", { scope: "row" },
+      el("span", { className: "label" }, c.label, info(c.label.toLowerCase(), lines(COMPONENT_TIP[c.key], c.explanation))),
+      el("span", { className: "line", textContent: componentLine(c, d) })),
+    el("td", { className: "pts" }, c.value === null ? el("span", { className: "max", textContent: "left out" })
+      : [String(c.points), el("span", { className: "max", textContent: ` of ${c.max_points}` })])));
+  const indicator = sheet("Establishment indicator",
+      info("the establishment indicator", lines(
+        "How much the records favour this species settling here: five parts that add up to 100.",
+        "The chart shows each part from 0 (centre) to its full value (edge); dashed spokes are left out.",
+        "Parts that do not apply are left out and the rest rescaled. Not a prediction or a probability.")),
+    el("p", { className: "score" }, el("b", { textContent: ind.score }),
+       el("span", { className: "of", textContent: "out of 100," }), el("span", { className: "band", textContent: ind.band })),
+    chart,
+    el("table", { className: "components" }, el("caption", { className: "visually-hidden", textContent: "Parts of the indicator, in points" }),
+      el("tbody", {}, rows)),
+    landing(d.place),
+    (d.species_in_radius && d.species_in_radius.records)
+      ? el("p", { className: "caveat", textContent: `The ${sp.common_name.toLowerCase()} is already recorded in this circle: here the score says how well the place suits it to stay and spread.` })
+      : null);
+  indicator.classList.add("indicator");
+
+  // prey
+  const diet = d.diet;
+  const preyBody = [];
+  let preyTally = null;
+  if (!diet.applicable) { /* plants and algae: no prey section at all (see below) */ }
+  else if (!diet.known) preyBody.push(el("p", { className: "nothing" }, "No diet data in ",
+    term("GloBI", SOURCE.GloBI), " for this species."));
+  else {
+    const threatened = diet.prey.filter(p => p.threatened && p.match === "species").length;
+    const maybeThreatened = diet.prey.filter(p => p.threatened && p.match !== "species").length;
+    const bySpecies = diet.prey.filter(p => p.match === "species"), byGenus = diet.prey.filter(p => p.match !== "species");
+    preyTally = el("span", { className: "tally" }, `${fmt(diet.prey_species_in_radius)} of ${fmt(diet.matched_in_luxembourg)}`,
+      threatened ? el("span", { className: "threat-n" }, `, ${threatened} threatened`) : null,
+      maybeThreatened ? el("span", { className: "maybe-n", title: "Threatened species of a genus the species is known to eat: possible prey, not confirmed" }, ` (+${maybeThreatened} possible)`) : null);
+    const row = p => taxonButton(p, `${p.group ? cap(p.group) + ", " : ""}${presenceShort(p)}`);
+    if (diet.prey.length) {
+      preyBody.push(el("p", { className: "note", textContent: preyLine(diet) + "." }));
+      preyBody.push(legend(diet.prey));
+      if (bySpecies.length) preyBody.push(...listWithMore(bySpecies, row, 5));
+      if (byGenus.length) {
+        preyBody.push(el("h4", { className: "sub" }, `Possible, known only by genus: ${diet.prey_genera_in_radius.map(g => g.name).join(", ")}`,
+          info("prey known only by genus", lines(
+            "GloBI names these only by their genus (often from studies in other countries), so every species of that genus recorded in the circle is listed. They are possible food, not confirmed: a threatened bat listed here is not known to be eaten.",
+            "Each genus counts once, at half weight, in the indicator."))));
+        preyBody.push(...listWithMore(byGenus, row, 5));
+      }
+    } else preyBody.push(el("p", { className: "nothing", textContent: "No known prey recorded in this circle. Try a larger radius." }));
+    if (diet.broad_diet.length) preyBody.push(el("p", { className: "note",
+      textContent: `Also eats: ${diet.broad_diet.slice(0, 6).map(b => b.name).join(", ")} (broad groups, not matched).` }));
+  }
+  // plants and algae: the section is left out (a few plants do catch insects, but the prey part is not used for them)
+  const prey = !diet.applicable ? null : sheet("What it could eat",
+    [diet.applicable && diet.known ? info("the prey", lines(
+      `Prey known from published interactions (GloBI): ${fmt(diet.globi_names)} names, ${fmt(diet.matched_in_luxembourg)} of them species ever recorded in Luxembourg.`,
+      "The number is the known prey species recorded in the circle, out of those in Luxembourg. Prey known only by genus are listed apart.",
+      "Threatened first. Select one to play its records on the map.")) : null, preyTally],
+    preyBody);
+
+  // nearest record
+  const n = d.nearest_record;
+  const nearestBody = n
+    ? [el("p", { className: "facts-line" }, el("b", { textContent: km(n.distance_km) }),
+         ` away${n.place ? `, at ${n.place}` : ""}${n.date ? `, last ${dateText(n.date)}` : ""}`),
+       measureTable(d.species_in_radius, d.species_in_luxembourg)]
+    : [el("p", { id: "abroad-line", className: "facts-line", hidden: true }),
+       el("p", { className: "nothing" }, "Never recorded in Luxembourg. Records next door (", term("GBIF", SOURCE.GBIF), "):"),
+       el("ul", { className: "neighbours" }, Object.entries(d.neighbour_counts).map(([code, count]) =>
+         el("li", {}, el("span", { textContent: COUNTRY[code] || code }), el("span", { textContent: fmt(count) }))))];
+  const nearest = sheet("Nearest record", info("the nearest record",
+    "The closest place where the museum has a record of this species, in a straight line from your point. The date is the latest record there."),
+    nearestBody);
+
+  // competitors
+  const comp = d.competitors.items;
+  const compMark = c => el("span", { className: "mark", textContent:
+    c.rule === "same_genus" ? "same genus" : /shares/i.test(c.reason || "") ? "shares prey" : "same group" });
+  const competitors = sheet("Competitors here", [info("competitors", d.competitors.rule), comp.length ? el("span", { className: "tally", textContent: fmt(comp.length) }) : null],
+    comp.length ? listWithMore(comp, c => taxonButton(c, `${c.common_name ? c.common_name + ", " : ""}${presenceShort(c)}`, [compMark(c)]), 5)
+                : el("p", { className: "nothing", textContent: "None recorded in the circle." }));
+
+  // predators, then parasites and diseases: two sections
+  const pr = d.predators, ds = d.diseases;
+  const predBody = [];
+  if (!pr.known) predBody.push(el("p", { className: "nothing" }, "No predators known in ", term("GloBI", SOURCE.GloBI), "."));
+  else {
+    predBody.push(el("p", { className: "facts-line" }, `${fmt(pr.known)} known in\u00a0`, term("GloBI", SOURCE.GloBI),
+      `, ${fmt(pr.nearby.length)} recorded in the circle.`));
+    if (pr.nearby.length) predBody.push(...listWithMore(pr.nearby, p => taxonButton(p, presenceShort(p)), 5));
+    else predBody.push(el("p", { className: "note", textContent: `Known elsewhere: ${pr.known_names.slice(0, 5).map(x => x.name).join(", ")}.` }));
+  }
+  const predators = sheet(diet.applicable ? "Predators" : "What eats it", null, predBody);
+
+  const disBody = [];
+  if (!ds.known) disBody.push(el("p", { className: "nothing" }, "None known in ", term("GloBI", SOURCE.GloBI), "."));
+  else {
+    const nearbyNames = ds.known_names.filter(x => x.recorded_nearby).map(x => x.name);
+    disBody.push(el("p", { className: "note", textContent:
+      `${fmt(ds.known)} known, such as ${ds.known_names.slice(0, 4).map(x => x.name).join(", ")}.` +
+      (nearbyNames.length ? ` In the circle: ${nearbyNames.join(", ")}.` : "") }));
+  }
+  const diseases = sheet("Parasites and diseases", info("parasites and diseases",
+    "Surveys rarely record parasites and pathogens, so this is what GloBI knows, not what is present."), disBody);
+
+  const area = el("p", { className: "note", textContent:
+    `${fmt(d.records_in_radius.records)} records of ${fmt(d.records_in_radius.taxa)} taxa in the circle. Records show where people looked, not all that lives here.` });
+
+  $("result").replaceChildren(...[who, indicator, prey, ...fieldEvidence(d), companionsSheet(d), nearest, competitors, predators, diseases, area].filter(Boolean));
+  renderTrend();
+  $("result").hidden = false;
+}
+
+function measureTable(inCircle, country) {
+  const head = (label, tip) => tip ? term(label, tip) : label;
+  const row = (label, tip, a, b) => el("tr", {}, el("th", { scope: "row" }, head(label, tip)),
+    el("td", { className: "num", textContent: a }), el("td", { className: "num", textContent: b }));
+  const avg = m => m.individuals_per_counted_record === null ? "too few" : fmt(m.individuals_per_counted_record);
+  return el("table", { className: "measures" },
+    el("caption", { className: "visually-hidden", textContent: "This species in the circle and in Luxembourg" }),
+    el("thead", {}, el("tr", {}, el("td"), el("th", { scope: "col", className: "num", textContent: "Circle" }),
+                                 el("th", { scope: "col", className: "num", textContent: "Luxembourg" }))),
+    el("tbody", {},
+      el("tr", { className: "group" }, el("th", { colSpan: 3, scope: "colgroup", textContent: "Presence" })),
+      row("Records", "One record is one observation at one place on one day.", fmt(inCircle.records), fmt(country.records)),
+      row("2 km squares occupied", "Squares of 2 by 2 km with at least one record: how widely it was found, not how many there are.",
+          fmt(inCircle.squares), fmt(country.squares)),
+      row("Years with records", null, fmt(inCircle.years_with_records), fmt(country.years_with_records)),
+      ...((country.individuals_per_counted_record !== null && country.individuals_per_counted_record < 1.2)
+        ? [el("tr", { className: "group" }, el("th", { colSpan: 3, scope: "colgroup", textContent: "Abundance" })),
+           el("tr", {}, el("td", { colSpan: 3, className: "flat-counts",
+             textContent: `Counts add nothing here: nearly every record is one individual (${fmt(country.individuals_counted)} counted on ${fmt(country.records_with_count)} records).` }))]
+        : [el("tr", { className: "group" }, el("th", { colSpan: 3, scope: "colgroup", textContent: "Abundance" })),
+           row("Records with a count", "Records that note how many individuals were seen, as a plain number. About half do.",
+               fmt(inCircle.records_with_count), fmt(country.records_with_count)),
+           row("Individuals counted", "The individuals noted on the records with a count, added up. Not a population size.",
+               fmt(inCircle.individuals_counted), fmt(country.individuals_counted)),
+           row("Per counted record", null, avg(inCircle), avg(country))])));
+}
+
+function drawNearest(d) {
+  nearLayer.clearLayers();
+  const n = d.nearest_record;
+  if (!n || !state.point) return;
+  const there = L.latLng(n.lat, n.lon);
+  // its own pane, above the species' squares and the dots, and dark so it stands out on the green squares;
+  // drawn whatever the distance, inside the circle or far outside it
+  if (n.distance_km > 0.05) {
+    L.polyline([state.point, there], { pane: "near", color: "#fff", weight: 5, opacity: 0.9, interactive: false }).addTo(nearLayer);
+    L.polyline([state.point, there], { pane: "near", color: "#14211d", weight: 2.5, dashArray: "6 6", interactive: false }).addTo(nearLayer);
+  }
+  const facts = el("div", { className: "record-card" },
+    el("p", { className: "rc-title" }, el("span", { className: "sci", textContent: d.species.name }), ` · ${d.species.common_name}`),
+    el("p", {}, el("b", { textContent: km(n.distance_km) }), " from your point"),
+    n.place ? el("p", { textContent: `Place: ${n.place}` }) : null,
+    n.date ? el("p", { textContent: `Last recorded there: ${dateText(n.date)}` }) : null,
+    n.records_at_place ? el("p", { textContent: `${plural(n.records_at_place, "record")} at this place` }) : null,
+    el("p", { className: "rc-note", textContent: "From the records loaded for Luxembourg (museum, agencies, citizen science)." }));
+  L.circleMarker(there, { pane: "near", radius: 9, color: "#fff", weight: 3, fillColor: "#14211d", fillOpacity: 1, keyboard: true,
+                          bubblingMouseEvents: false })
+    .bindTooltip(`Nearest record, ${km(n.distance_km)}: select for details`,
+                 { permanent: true, direction: "bottom", className: "near-label", offset: [0, 8] })
+    .bindPopup(facts, { maxWidth: 300, autoPanPadding: [24, 24] })
+    .addTo(nearLayer);
+  if (!map.getBounds().pad(-0.05).contains(there)) {
+    map.fitBounds(L.latLngBounds([state.point, there]).pad(0.3), { maxZoom: 13, animate: !reduceMotion.matches });
+  }
+}
+
+/* ------------------------------------------------------------------ the map: the placed species and one from a list
+   The placed species is drawn as 2 km squares (all its records since 1950, darker for more records). Selecting a
+   species in a list (prey, predator, competitor, companion) adds its squares as dots on top, and leaves the placed
+   species as it is. "Back to the ..." on the map takes the dots away. */
+map.createPane("dots");
+map.getPane("dots").style.zIndex = 450;                 // above the squares (overlay pane, 400), under the markers
+map.createPane("near");
+map.getPane("near").style.zIndex = 460;                 // the nearest record and its line, above the dots
+const squareRenderer = L.canvas({ padding: 0.5 });
+const dotRenderer = L.canvas({ padding: 0.5, pane: "dots" });
+const squaresLayer = L.layerGroup().addTo(map), dotsLayer = L.layerGroup().addTo(map);
+const DOT = "#1d5fd1";                                  // blue: stands out on the orange squares
+
+function areaParams(base) {
+  const params = { ...base };
+  if (area.commune) params.commune = area.commune.key;
+  if (area.river) params.river = area.river.key;
+  return params;
+}
+// The 2 km squares with records, summed over the years: [[lat, lon, records], ...] (centres in degrees)
+function cellsOf(data) {
+  const cells = new Map();
+  data.year_squares.forEach(y => y.cells.forEach(([la, lo, n]) => {
+    const key = `${la},${lo}`, cell = cells.get(key);
+    if (cell) cell[2] += n; else cells.set(key, [la, lo, n]);
+  }));
+  return [...cells.values()];
+}
+
+async function loadSquares() {
+  const c = state.placed;
+  if (!c) return;
+  const mine = loadSquares.run = (loadSquares.run || 0) + 1;
+  try {
+    const data = await get("/timeline", areaParams({ species: c.name }));
+    if (mine !== loadSquares.run) return;
+    state.timeline = { ...data, of: c.name, cells: cellsOf(data) };
+  } catch (error) {
+    if (mine !== loadSquares.run) return;
+    state.timeline = { of: c.name, error: error.message, cells: [] };
+  }
+  drawSquares();
+  renderTrend();
+  postState();
+}
+function drawSquares() {
+  squaresLayer.clearLayers();
+  const data = state.timeline, who = state.placed?.common_name;
+  if (!data || !who) return updateKey();
+  // classes that each hold about as many squares, light to dark (squares.js): the key lists them
+  const half = (data.cell_deg || 0.02) / 2, scale = SquareScale.scale(data.cells.map(c => c[2]));
+  data.cells.forEach(([la, lo, n]) => {
+    L.rectangle([[la - half, lo - half], [la + half, lo + half]], { renderer: squareRenderer,
+      color: scale.stroke(n), weight: 0.6, opacity: 0.7, fillColor: scale.color(n), fillOpacity: SquareScale.FILL_OPACITY
+    }).bindTooltip(`${who}: ${plural(n, "record")} in this 2 km square`).addTo(squaresLayer);
+  });
+  $("key-scale").replaceChildren(SquareScale.legend(scale, fmt));
+  $("key-scale").hidden = !data.cells.length;
+  updateKey();
+}
+
+// The trend of the placed species, under its figures in the results column
+function renderTrend() {
+  const line = $("trend-line"), box = $("absent-box"), data = state.timeline;
+  if (!line) return;
+  line.replaceChildren(); box?.replaceChildren();
+  if (!data || data.of !== state.placed?.name) return;
+  if (data.error) { line.textContent = `Trend: could not load the records by year (${data.error})`; return; }
+  const trend = data.trend, total = data.years.reduce((sum, y) => sum + y.records, 0);
+  if (!total) {
+    line.textContent = areaText() ? `No dated records ${areaText()}` : "Not recorded in Luxembourg yet";
+    const a = state.assessment;
+    if (!areaText() && box && a && a.species.name === state.placed?.name) box.append(el("span", { className: "absent-note",
+      textContent: "There are no records of it to draw on the map." +
+        (a.diet && a.diet.applicable ? " Pick a prey in the list to see where its food is." : "") }));
+    return;
+  }
+  const pct = x => `${(x * 100).toLocaleString("en-GB", { maximumFractionDigits: 1 })}%`;
+  const details = [];
+  line.append(el("span", { className: "trend-label", textContent: "Trend:" }),
+              el("span", { className: `trend-word ${trend.label}`, textContent: cap(trend.label) }));
+  if (trend.first && trend.latest && trend.ratio !== null) {
+    line.append(`: ${pct(trend.first.share)} of surveyed squares (${trend.first.label}) to ${pct(trend.latest.share)} (${trend.latest.label})`);
+    details.push(`Share of the surveyed 2 km squares (any record of anything) where it was recorded: ${pct(trend.first.share)} in ${trend.first.label} ` +
+                 `(${plural(trend.first.records, "record")}), ${pct(trend.latest.share)} in ${trend.latest.label} (${plural(trend.latest.records, "record")}).`);
+  } else details.push(`${plural(total, "dated record")}: too few periods with records to compare.`);
+  details.push(trend.caveat);
+  if (trend.abundance) details.push(`Individuals counted: ${trend.abundance.label ? cap(trend.abundance.label) + ". " : ""}${trend.abundance.note}`);
+  if (areaText()) details.push(`Only records ${areaText()}.`);
+  if (data.map_years?.records_before) details.push(`${plural(data.map_years.records_before, "record")} before ${data.map_years.first} not on the map.`);
+  line.append(...info("the trend", lines(...details)));
+}
+
+// A species from a list: its squares as dots over the placed species. Selecting it again takes the dots away.
+async function showOnMap(item) {
+  if (state.viewing && state.viewing.taxon_id === item.taxon_id) { clearViewing(true); return; }
+  state.viewing = item;
+  const name = binomialOf(item.scientific_name);
+  const mine = showOnMap.run = (showOnMap.run || 0) + 1;
+  dotsLayer.clearLayers();
+  setViewing(name, "loading…");
+  try {
+    const data = await get("/timeline", areaParams({ taxon_id: item.taxon_id }));
+    if (mine !== showOnMap.run || state.viewing !== item) return;
+    const cells = cellsOf(data);
+    cells.forEach(([la, lo, n]) => {
+      L.circleMarker([la, lo], { renderer: dotRenderer, pane: "dots", radius: 4.5, color: "#fff", weight: 1.5,
+                                 fillColor: DOT, fillOpacity: 1 })
+        .bindTooltip(`${name}: ${plural(n, "record")} in this 2 km square`).addTo(dotsLayer);
+    });
+    const where = areaText() ? ` ${areaText()}` : "";
+    setViewing(name, cells.length ? `${plural(cells.length, "2 km square")}${where}` : `no dated records${where}`);
+    announce(`${name} shown as dots on the map: ${cells.length ? plural(cells.length, "square") : "no dated records"}.`);
+  } catch (error) {
+    if (mine === showOnMap.run) setViewing(name, `could not load (${error.message})`);
+  }
+  postState();
+  const box = $("map-wrap").getBoundingClientRect();     // on a phone the map may be out of view
+  if (box.bottom < 80 || box.top > innerHeight - 80) {
+    $("map-wrap").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+  }
+}
+function setViewing(name, text) {
+  $("viewing-text").replaceChildren(el("span", { className: "sci", textContent: name }), `: ${text}`);
+  $("view-back").textContent = `Back to the ${state.placed ? state.placed.common_name.toLowerCase() : "species"}`;
+  $("viewing").hidden = false;
+  updateKey();
+}
+function clearViewing(speak = false) {
+  if (!state.viewing) return;
+  state.viewing = null;
+  showOnMap.run = (showOnMap.run || 0) + 1;
+  dotsLayer.clearLayers();
+  $("viewing").hidden = true;
+  updateKey();
+  postState();
+  if (speak) announce(`Dots removed. The map shows the ${state.placed?.common_name.toLowerCase() || "species"} only.`);
+}
+$("view-back").addEventListener("click", () => clearViewing(true));
+
+// The key in the map's top-right box
+function updateKey() {
+  const who = state.placed && state.timeline?.of === state.placed.name ? state.placed.common_name : null;
+  $("key-squares").hidden = !who;
+  if (who) $("key-squares-text").textContent = "Records per 2 km square:";
+  if (!who) $("key-scale").hidden = true;
+  $("key-dots").hidden = !state.viewing;
+  if (state.viewing) $("key-dots-text").replaceChildren(el("span", { className: "sci", textContent: binomialOf(state.viewing.scientific_name) }));
+}
+// The key and the layer switches: a box in the map's top-right corner, as on the Explorer page
+(() => {
+  const box = $("map-layers");
+  L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);   // clicks stay off the map
+  new (L.Control.extend({ onAdd: () => box }))({ position: "topright" }).addTo(map);
+  const legend = box.querySelector("legend");                                          // folds to its title
+  legend.replaceChildren(SquareScale.foldButton(legend.textContent, box, "invader.legendFolded"));
+})();
+
+// Map filters in the left column: folded behind one button that says what is set
+function updateFiltersBadge() {
+  $("filters-active").textContent = [km(state.radius), area.commune?.label, area.river?.label].filter(Boolean).join(" · ");
+}
+$("filters-toggle").addEventListener("click", () => {
+  const open = $("filters-toggle").getAttribute("aria-expanded") !== "true";
+  $("filters-toggle").setAttribute("aria-expanded", String(open));
+  $("filters-panel").hidden = !open;
+  try { localStorage.setItem("invader.filtersOpen", open ? "1" : "0"); } catch (_) { /* no storage */ }
+});
+try {
+  if (localStorage.getItem("invader.filtersOpen") === "0") {
+    $("filters-toggle").setAttribute("aria-expanded", "false"); $("filters-panel").hidden = true;
+  }
+} catch (_) { /* no storage */ }
+updateFiltersBadge();
+
+/* Column widths: drag the bar between two columns, or focus it and use the arrow keys. The widths are kept in
+   localStorage; the map keeps at least MAP_MIN pixels, so a narrow window shrinks the columns instead of
+   stacking them. */
+const MAP_MIN = 320;
+const COLS = { left: { node: $("picker"), min: 240, key: "invader.leftWidth" },
+               right: { node: $("findings"), min: 300, key: "invader.rightWidth" } };
+function setCol(side, px, save = false) {
+  const other = COLS[side === "left" ? "right" : "left"].node.getBoundingClientRect().width;
+  const max = Math.max(COLS[side].min, document.documentElement.clientWidth - other - MAP_MIN - 14);
+  const width = Math.round(Math.min(max, Math.max(COLS[side].min, px)));
+  document.documentElement.style.setProperty(`--${side}`, width + "px");
+  $(`resize-${side}`).setAttribute("aria-valuenow", width);
+  if (save) try { localStorage.setItem(COLS[side].key, width); } catch (_) { /* no storage */ }
+  return width;
+}
+function fitCols() {                         // a smaller window: the results column gives way first
+  setCol("right", COLS.right.node.getBoundingClientRect().width);
+  if (!leftCollapsed) setCol("left", COLS.left.node.getBoundingClientRect().width);
+}
+// The species column folds to a strip (a right arrow opens it again), as the assistant panel does
+const LEFT_STRIP = 52;
+let leftCollapsed = false, leftOpenWidth = null;
+function foldLeft(folded, save = true) {
+  if (folded === leftCollapsed) return;
+  leftCollapsed = folded;
+  const picker = $("picker");
+  if (folded) {
+    leftOpenWidth = picker.getBoundingClientRect().width;
+    document.documentElement.style.setProperty("--left", LEFT_STRIP + "px");
+  } else {
+    picker.classList.remove("collapsed");
+    setCol("left", leftOpenWidth || Number(localStorage.getItem(COLS.left.key)) || 300);
+  }
+  picker.classList.toggle("collapsed", folded);
+  document.querySelector("main").classList.toggle("left-collapsed", folded);
+  $("picker-hide").setAttribute("aria-expanded", String(!folded));
+  if (save) try { localStorage.setItem("invader.leftCollapsed", folded ? "1" : "0"); } catch (_) { /* no storage */ }
+  if (save) (folded ? $("picker-open") : $("picker-hide")).focus({ preventScroll: true });
+  fitCols();
+}
+$("picker-hide").addEventListener("click", () => foldLeft(true));
+$("picker-open").addEventListener("click", () => foldLeft(false));
+["left", "right"].forEach(side => {
+  const bar = $(`resize-${side}`), col = COLS[side];
+  bar.setAttribute("aria-valuemin", col.min);
+  try { const saved = Number(localStorage.getItem(col.key)); if (saved) setCol(side, saved); } catch (_) { /* no storage */ }
+  const widthAt = x => side === "left" ? x - col.node.getBoundingClientRect().left : col.node.getBoundingClientRect().right - x;
+  bar.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    bar.setPointerCapture(event.pointerId);
+    bar.classList.add("dragging"); document.body.classList.add("resizing");
+  });
+  bar.addEventListener("pointermove", event => { if (bar.hasPointerCapture(event.pointerId)) setCol(side, widthAt(event.clientX)); });
+  const end = event => {
+    if (!bar.classList.contains("dragging")) return;
+    bar.releasePointerCapture?.(event.pointerId);
+    bar.classList.remove("dragging"); document.body.classList.remove("resizing");
+    setCol(side, col.node.getBoundingClientRect().width, true);
+  };
+  bar.addEventListener("pointerup", end);
+  bar.addEventListener("pointercancel", end);
+  bar.addEventListener("keydown", event => {
+    const step = { ArrowLeft: -20, ArrowRight: 20 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    setCol(side, col.node.getBoundingClientRect().width + (side === "left" ? step : -step), true);
+  });
+});
+fitCols();
+const narrow = matchMedia("(max-width: 760px)");        // a phone stacks the columns: nothing to fold there
+try {
+  if (localStorage.getItem("invader.leftCollapsed") === "1" && !narrow.matches) {
+    foldLeft(true, false);
+    map.invalidateSize(); map.fitBounds([[49.45, 5.73], [50.18, 6.53]]);   // the map just grew: Luxembourg in the middle again
+  }
+} catch (_) { /* no storage */ }
+narrow.addEventListener("change", () => { if (narrow.matches) foldLeft(false, false); });
+window.addEventListener("resize", fitCols);
+let mapFrame = 0;
+new ResizeObserver(() => { cancelAnimationFrame(mapFrame); mapFrame = requestAnimationFrame(() => map.invalidateSize()); }).observe($("map-wrap"));
+
+// A species with no record in Luxembourg: ask GBIF for its nearest record anywhere, and show it on the map
+// (a dashed line to it) and in the "Nearest record" block. Shown as information; the indicator is unchanged.
+const COUNTRY_NAMES = { LU: "Luxembourg", BE: "Belgium", DE: "Germany", FR: "France", NL: "the Netherlands",
+                        CH: "Switzerland", GB: "the United Kingdom", IT: "Italy", ES: "Spain", AT: "Austria" };
+async function showNearestAbroad(data, request) {
+  if (data.nearest_record || !state.point) return;
+  try {
+    const answer = await get("/nearest-abroad", { species: data.species.name, lat: state.point.lat.toFixed(4), lon: state.point.lng.toFixed(4) });
+    const n = answer.nearest;
+    if (request !== state.request || !n) return;
+    const where = COUNTRY_NAMES[n.country] || n.country || "another country";
+    const line = $("abroad-line");
+    if (line) {
+      line.replaceChildren(el("b", { textContent: km(n.distance_km) }),
+        ` away is its nearest record${n.approximate ? " (about)" : ""}, in ${where}${n.place ? `, ${n.place}` : ""}${n.year ? `, ${n.year}` : ""} (`,
+        el("a", { href: n.url, target: "_blank", rel: "noopener", textContent: "GBIF" }), ").");
+      line.hidden = false;
+    }
+    const there = L.latLng(n.lat, n.lon);
+    L.polyline([state.point, there], { pane: "near", color: "#8f5c0e", weight: 2, dashArray: "2 6", interactive: false }).addTo(nearLayer);
+    const facts = el("div", { className: "record-card" },
+      el("p", { className: "rc-title" }, el("span", { className: "sci", textContent: data.species.name }), ` · ${data.species.common_name}`),
+      el("p", {}, el("b", { textContent: km(n.distance_km) }), ` from your point, in ${where}`),
+      n.place ? el("p", { textContent: `Place: ${n.place}` }) : null,
+      n.date || n.year ? el("p", { textContent: `Recorded: ${n.date ? dateText(n.date) : n.year}` }) : null,
+      n.dataset ? el("p", { textContent: `Source: ${n.dataset}` }) : null,
+      n.records_within_km ? el("p", { className: "rc-note",
+        textContent: `${plural(n.records_within_km.records, "record")} of it on GBIF within ${fmt(n.records_within_km.radius_km)} km of your point${n.approximate ? "; this is the closest of the first 300" : ""}.` }) : null,
+      el("p", {}, el("a", { href: n.url, target: "_blank", rel: "noopener", textContent: "Open this record on GBIF" })));
+    L.circleMarker(there, { pane: "near", radius: 9, color: "#fff", weight: 2, fillColor: "#8f5c0e", fillOpacity: 1, keyboard: true,
+                            bubblingMouseEvents: false })
+      .bindTooltip(`Nearest record, ${km(n.distance_km)}, in ${where}: select for details`,
+                   { permanent: true, direction: "bottom", className: "near-label", offset: [0, 8] })
+      .bindPopup(facts, { maxWidth: 300, autoPanPadding: [24, 24] })
+      .addTo(nearLayer);
+    if (n.distance_km < 250 && !map.getBounds().pad(-0.05).contains(there)) {
+      map.fitBounds(L.latLngBounds([state.point, there]).pad(0.3), { maxZoom: 12, animate: !reduceMotion.matches });
+    }
+    announce(`Its nearest record is ${km(n.distance_km)} away, in ${where}.`);
+  } catch (error) { /* GBIF did not answer: nothing to add */ }
+}
+
+// Field evidence: a prey of the study on the map. The placed species keeps its squares, the prey is drawn as dots
+// on top, so the squares where both were recorded are the ones with dots inside.
+function showEvidenceOnMap(prey) {
+  showOnMap({ taxon_id: prey.taxon_id, scientific_name: prey.scientific_name });
+}
+
+function reloadMap() {
+  loadSquares();
+  if (state.viewing) { const item = state.viewing; state.viewing = null; showOnMap(item); }
+}
+
+/* ------------------------------------------------------------------ start */
+$("q").addEventListener("input", renderTiles);
+$("group").addEventListener("change", renderTiles);
+document.querySelectorAll(".segments button").forEach(button => button.addEventListener("click", () => {
+  state.presence = button.dataset.presence;
+  document.querySelectorAll(".segments button").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
+  renderTiles();
+}));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && state.selected && !state.placed) {
+    state.selected = null; renderTiles(); updateHints(); $("place-centre").disabled = true;
+    $("place-centre").textContent = "Place at map centre";
+    announce("Selection cleared.");
+    postState();
+  }
+});
+
+(async function start() {
+  try {
+    const data = await get("/candidates", {});
+    state.species = data.species;
+    data.groups.forEach(g => $("group").append(el("option", { value: g, textContent: cap(g) })));
+    $("traits-date").textContent = data.traits_built ? `Interactions and neighbour counts fetched on ${dateText(data.traits_built)}.` : "";
+    $("count-line").append(...info("worth testing", WORTH_TEXT));
+    renderTiles();
+    postState();
+    startGeo();
+  } catch (error) {
+    $("tile-count").textContent = `Could not load the species: ${error.message}. Reload the page to try again.`;
+  }
+})();
+</script>
+</body>
+</html>

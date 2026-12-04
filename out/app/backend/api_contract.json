@@ -1,0 +1,4734 @@
+{
+  "contract_version": 1,
+  "model": "LuxBiodiversity",
+  "base_url": {
+    "env": "VITE_API_URL",
+    "default": "http://localhost:8000"
+  },
+  "trailing_slash": true,
+  "errors": [
+    {
+      "status": "4xx/5xx raised by a route",
+      "body": {
+        "error": "str",
+        "message": "str | object",
+        "detail": "str | object"
+      }
+    },
+    {
+      "status": "422 request validation",
+      "body": {
+        "detail": "[{loc: (str | int)[], msg: str, type: str}]"
+      }
+    },
+    {
+      "status": "500 unhandled exception",
+      "body": "text: Internal Server Error"
+    }
+  ],
+  "enums": {
+    "BasisOfRecord": [
+      "HumanObservation",
+      "PreservedSpecimen"
+    ],
+    "Format": [
+      "application_octet_stream",
+      "image_gif",
+      "image_jpeg",
+      "image_png"
+    ],
+    "IdentificationQualifier": [
+      "Confirmation",
+      "Considered_Correct",
+      "Correct",
+      "Invalid",
+      "Observation",
+      "Original",
+      "Re_identification",
+      "Unconfirmed",
+      "Validation",
+      "cf",
+      "unknown"
+    ],
+    "IucnCategory": [
+      "CR",
+      "EN",
+      "VU",
+      "NT",
+      "LC",
+      "RE",
+      "DD",
+      "NE",
+      "NA"
+    ],
+    "Kingdom": [
+      "Animalia",
+      "Bacteria",
+      "Chromista",
+      "Fungi",
+      "Plantae",
+      "Protozoa",
+      "Viruses"
+    ],
+    "StatusScheme": [
+      "ActionPlan",
+      "BirdDirective",
+      "Invasive",
+      "LegalProtection",
+      "Other",
+      "RedList"
+    ],
+    "TaxonRank": [
+      "Family",
+      "Form",
+      "Genus",
+      "Kingdom",
+      "Order",
+      "Race",
+      "Section_Plants",
+      "Species",
+      "Species_Group",
+      "Species_Hybrid",
+      "Species_aggregate",
+      "Sub_Genus",
+      "Sub_Order",
+      "Sub_species",
+      "Variety",
+      "class_",
+      "phylum",
+      "subclass",
+      "subfamily"
+    ],
+    "VerbatimCoordinateSystem": [
+      "LTLN",
+      "LUGR",
+      "LUX",
+      "UTM"
+    ]
+  },
+  "links": {},
+  "entities": [
+    {
+      "name": "ConservationStatus",
+      "path": "/conservationstatus/",
+      "primary_key": "id",
+      "id_type": "int",
+      "key": [
+        {
+          "name": "conservationstatus_id",
+          "type": "int"
+        }
+      ],
+      "abstract": false,
+      "read_only": false,
+      "association_class": false,
+      "read": [
+        {
+          "name": "id",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "category",
+          "type": "IucnCategory",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "scheme",
+          "type": "StatusScheme",
+          "many": false,
+          "nullable": false
+        }
+      ],
+      "write": [
+        {
+          "name": "category",
+          "type": "IucnCategory",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "label",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "scheme",
+          "type": "StatusScheme",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "taxa",
+          "type": "int",
+          "many": true,
+          "nullable": true,
+          "required": false
+        }
+      ],
+      "detailed": [
+        {
+          "name": "taxa",
+          "type": "Taxon",
+          "many": true,
+          "nullable": false
+        }
+      ],
+      "record_ids": [
+        {
+          "name": "taxon_ids",
+          "type": "int",
+          "many": true,
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "Dataset",
+      "path": "/dataset/",
+      "primary_key": "id",
+      "id_type": "int",
+      "key": [
+        {
+          "name": "dataset_id",
+          "type": "int"
+        }
+      ],
+      "abstract": false,
+      "read_only": false,
+      "association_class": false,
+      "read": [
+        {
+          "name": "id",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "dataset_id",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "dataset_name",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        }
+      ],
+      "write": [
+        {
+          "name": "dataset_id",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "dataset_name",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "occurrences",
+          "type": "int",
+          "many": true,
+          "nullable": true,
+          "required": false
+        }
+      ],
+      "detailed": [
+        {
+          "name": "occurrences",
+          "type": "Occurrence",
+          "many": true,
+          "nullable": false
+        }
+      ],
+      "record_ids": [
+        {
+          "name": "occurrences_ids",
+          "type": "int",
+          "many": true,
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "DatasetSummary",
+      "path": "/datasetsummary/",
+      "primary_key": "id",
+      "id_type": "int",
+      "key": [
+        {
+          "name": "datasetsummary_id",
+          "type": "int"
+        }
+      ],
+      "abstract": false,
+      "read_only": false,
+      "association_class": false,
+      "read": [
+        {
+          "name": "id",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "dataset_name",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "first_year",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "last_year",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        }
+      ],
+      "write": [
+        {
+          "name": "dataset_name",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "first_year",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "last_year",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        }
+      ],
+      "detailed": [],
+      "record_ids": []
+    },
+    {
+      "name": "Event",
+      "path": "/event/",
+      "primary_key": "id",
+      "id_type": "int",
+      "key": [
+        {
+          "name": "event_id",
+          "type": "int"
+        }
+      ],
+      "abstract": false,
+      "read_only": false,
+      "association_class": false,
+      "read": [
+        {
+          "name": "id",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "event_date",
+          "type": "date",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "event_id",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "event_remarks",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "habitat",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "parent_event_id",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "sampling_protocol",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "verbatim_event_date",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        }
+      ],
+      "write": [
+        {
+          "name": "event_date",
+          "type": "date",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "event_id",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "event_remarks",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "habitat",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "parent_event_id",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "sampling_protocol",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "verbatim_event_date",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "occurrences",
+          "type": "int",
+          "many": true,
+          "nullable": true,
+          "required": false
+        }
+      ],
+      "detailed": [
+        {
+          "name": "occurrences",
+          "type": "Occurrence",
+          "many": true,
+          "nullable": false
+        }
+      ],
+      "record_ids": [
+        {
+          "name": "occurrences_ids",
+          "type": "int",
+          "many": true,
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "KingdomSummary",
+      "path": "/kingdomsummary/",
+      "primary_key": "id",
+      "id_type": "int",
+      "key": [
+        {
+          "name": "kingdomsummary_id",
+          "type": "int"
+        }
+      ],
+      "abstract": false,
+      "read_only": false,
+      "association_class": false,
+      "read": [
+        {
+          "name": "id",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "kingdom",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "taxa",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        }
+      ],
+      "write": [
+        {
+          "name": "kingdom",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "taxa",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        }
+      ],
+      "detailed": [],
+      "record_ids": []
+    },
+    {
+      "name": "Location",
+      "path": "/location/",
+      "primary_key": "id",
+      "id_type": "int",
+      "key": [
+        {
+          "name": "location_id",
+          "type": "int"
+        }
+      ],
+      "abstract": false,
+      "read_only": false,
+      "association_class": false,
+      "read": [
+        {
+          "name": "id",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "decimal_latitude",
+          "type": "float",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "decimal_longitude",
+          "type": "float",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "geodetic_datum",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "locality",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "verbatim_coordinate_system",
+          "type": "VerbatimCoordinateSystem",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "verbatim_coordinates",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "verbatim_locality",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        }
+      ],
+      "write": [
+        {
+          "name": "decimal_latitude",
+          "type": "float",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "decimal_longitude",
+          "type": "float",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "geodetic_datum",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "locality",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "verbatim_coordinate_system",
+          "type": "VerbatimCoordinateSystem",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "verbatim_coordinates",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "verbatim_locality",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "occurrences",
+          "type": "int",
+          "many": true,
+          "nullable": true,
+          "required": false
+        }
+      ],
+      "detailed": [
+        {
+          "name": "occurrences",
+          "type": "Occurrence",
+          "many": true,
+          "nullable": false
+        }
+      ],
+      "record_ids": [
+        {
+          "name": "occurrences_ids",
+          "type": "int",
+          "many": true,
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "MapCell",
+      "path": "/mapcell/",
+      "primary_key": "id",
+      "id_type": "int",
+      "key": [
+        {
+          "name": "mapcell_id",
+          "type": "int"
+        }
+      ],
+      "abstract": false,
+      "read_only": false,
+      "association_class": false,
+      "read": [
+        {
+          "name": "id",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "invasive_records",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "latitude",
+          "type": "float",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "longitude",
+          "type": "float",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "threatened_records",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        }
+      ],
+      "write": [
+        {
+          "name": "invasive_records",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "latitude",
+          "type": "float",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "longitude",
+          "type": "float",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "threatened_records",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        }
+      ],
+      "detailed": [],
+      "record_ids": []
+    },
+    {
+      "name": "Multimedia",
+      "path": "/multimedia/",
+      "primary_key": "id",
+      "id_type": "int",
+      "key": [
+        {
+          "name": "multimedia_id",
+          "type": "int"
+        }
+      ],
+      "abstract": false,
+      "read_only": false,
+      "association_class": false,
+      "read": [
+        {
+          "name": "id",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "creator",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "identifier",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "multimedia_format",
+          "type": "Format",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "multimedia_license",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "multimedia_type",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "publisher",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "references",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "rights_holder",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "title",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "occurrence_id",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        }
+      ],
+      "write": [
+        {
+          "name": "creator",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "identifier",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "multimedia_format",
+          "type": "Format",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "multimedia_license",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "multimedia_type",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "publisher",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "references",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "rights_holder",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "title",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "occurrence",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        }
+      ],
+      "detailed": [
+        {
+          "name": "occurrence",
+          "type": "Occurrence",
+          "many": false,
+          "nullable": true
+        }
+      ],
+      "record_ids": []
+    },
+    {
+      "name": "Occurrence",
+      "path": "/occurrence/",
+      "primary_key": "id",
+      "id_type": "int",
+      "key": [
+        {
+          "name": "occurrence_id",
+          "type": "int"
+        }
+      ],
+      "abstract": false,
+      "read_only": false,
+      "association_class": false,
+      "read": [
+        {
+          "name": "id",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "associated_sequences",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "basis_of_record",
+          "type": "BasisOfRecord",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "catalog_number",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "collection_id",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "dynamic_properties",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "identification_qualifier",
+          "type": "IdentificationQualifier",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "identification_remarks",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "identified_by",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "identified_by_id",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "material_sample_id",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "occurrence_id",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "occurrence_remarks",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "organism_quantity",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "organism_quantity_type",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "other_catalog_numbers",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "preparations",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "record_number",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "recorded_by",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "recorded_by_id",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "type_status",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "dataset_id",
+          "type": "int",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "event_id",
+          "type": "int",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "location_id",
+          "type": "int",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "taxon_id",
+          "type": "int",
+          "many": false,
+          "nullable": true
+        }
+      ],
+      "write": [
+        {
+          "name": "associated_sequences",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "basis_of_record",
+          "type": "BasisOfRecord",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "catalog_number",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "collection_id",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "dynamic_properties",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "identification_qualifier",
+          "type": "IdentificationQualifier",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "identification_remarks",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "identified_by",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "identified_by_id",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "material_sample_id",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "occurrence_id",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "occurrence_remarks",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "organism_quantity",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "organism_quantity_type",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "other_catalog_numbers",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "preparations",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "record_number",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "recorded_by",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "recorded_by_id",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "type_status",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "dataset",
+          "type": "int",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "event",
+          "type": "int",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "location",
+          "type": "int",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "multimedias",
+          "type": "int",
+          "many": true,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "taxon",
+          "type": "int",
+          "many": false,
+          "nullable": true,
+          "required": false
+        }
+      ],
+      "detailed": [
+        {
+          "name": "dataset",
+          "type": "Dataset",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "event",
+          "type": "Event",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "location",
+          "type": "Location",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "taxon",
+          "type": "Taxon",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "multimedias",
+          "type": "Multimedia",
+          "many": true,
+          "nullable": false
+        }
+      ],
+      "record_ids": [
+        {
+          "name": "multimedias_ids",
+          "type": "int",
+          "many": true,
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "SpeciesAtRisk",
+      "path": "/speciesatrisk/",
+      "primary_key": "id",
+      "id_type": "int",
+      "key": [
+        {
+          "name": "speciesatrisk_id",
+          "type": "int"
+        }
+      ],
+      "abstract": false,
+      "read_only": false,
+      "association_class": false,
+      "read": [
+        {
+          "name": "id",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "individuals_counted",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "invasive",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "kingdom",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "last_year",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "legally_protected",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "records_with_count",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "red_list_category",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "scientific_name",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "squares_occupied",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "threatened",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        }
+      ],
+      "write": [
+        {
+          "name": "individuals_counted",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "invasive",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "kingdom",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "last_year",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "legally_protected",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "records_with_count",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "red_list_category",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "scientific_name",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "squares_occupied",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "threatened",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        }
+      ],
+      "detailed": [],
+      "record_ids": []
+    },
+    {
+      "name": "Taxon",
+      "path": "/taxon/",
+      "primary_key": "id",
+      "id_type": "int",
+      "key": [
+        {
+          "name": "taxon_id",
+          "type": "int"
+        }
+      ],
+      "abstract": false,
+      "read_only": false,
+      "association_class": false,
+      "read": [
+        {
+          "name": "id",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "kingdom",
+          "type": "Kingdom",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "phylum",
+          "type": "str",
+          "many": false,
+          "nullable": true
+        },
+        {
+          "name": "scientific_name",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "taxon_rank",
+          "type": "TaxonRank",
+          "many": false,
+          "nullable": true
+        }
+      ],
+      "write": [
+        {
+          "name": "kingdom",
+          "type": "Kingdom",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "phylum",
+          "type": "str",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "scientific_name",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "taxon_rank",
+          "type": "TaxonRank",
+          "many": false,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "occurrences",
+          "type": "int",
+          "many": true,
+          "nullable": true,
+          "required": false
+        },
+        {
+          "name": "conservation_statuses",
+          "type": "int",
+          "many": true,
+          "nullable": true,
+          "required": false
+        }
+      ],
+      "detailed": [
+        {
+          "name": "conservation_statuses",
+          "type": "ConservationStatus",
+          "many": true,
+          "nullable": false
+        },
+        {
+          "name": "occurrences",
+          "type": "Occurrence",
+          "many": true,
+          "nullable": false
+        }
+      ],
+      "record_ids": [
+        {
+          "name": "conservationstatus_ids",
+          "type": "int",
+          "many": true,
+          "nullable": false
+        },
+        {
+          "name": "occurrences_ids",
+          "type": "int",
+          "many": true,
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "YearSummary",
+      "path": "/yearsummary/",
+      "primary_key": "id",
+      "id_type": "int",
+      "key": [
+        {
+          "name": "yearsummary_id",
+          "type": "int"
+        }
+      ],
+      "abstract": false,
+      "read_only": false,
+      "association_class": false,
+      "read": [
+        {
+          "name": "id",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "invasive_records",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "threatened_records",
+          "type": "int",
+          "many": false,
+          "nullable": false
+        },
+        {
+          "name": "year",
+          "type": "str",
+          "many": false,
+          "nullable": false
+        }
+      ],
+      "write": [
+        {
+          "name": "invasive_records",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "threatened_records",
+          "type": "int",
+          "many": false,
+          "nullable": false,
+          "required": true
+        },
+        {
+          "name": "year",
+          "type": "str",
+          "many": false,
+          "nullable": false,
+          "required": true
+        }
+      ],
+      "detailed": [],
+      "record_ids": []
+    }
+  ],
+  "routes": [
+    {
+      "entity": "ConservationStatus",
+      "group": "crud",
+      "op": "list",
+      "method": "GET",
+      "path": "/conservationstatus/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "ConservationStatus",
+        "detailed": "records_detailed"
+      }
+    },
+    {
+      "entity": "ConservationStatus",
+      "group": "crud",
+      "op": "count",
+      "method": "GET",
+      "path": "/conservationstatus/count/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "count"
+      }
+    },
+    {
+      "entity": "ConservationStatus",
+      "group": "crud",
+      "op": "page",
+      "method": "GET",
+      "path": "/conservationstatus/paginated/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "skip",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": 100
+        },
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "page",
+        "entity": "ConservationStatus"
+      }
+    },
+    {
+      "entity": "ConservationStatus",
+      "group": "crud",
+      "op": "search",
+      "method": "GET",
+      "path": "/conservationstatus/search/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "label",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "ConservationStatus"
+      }
+    },
+    {
+      "entity": "ConservationStatus",
+      "group": "crud",
+      "op": "get",
+      "method": "GET",
+      "path": "/conservationstatus/{conservationstatus_id}/",
+      "path_params": [
+        {
+          "name": "conservationstatus_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "ConservationStatus",
+        "key": "conservationstatus"
+      }
+    },
+    {
+      "entity": "ConservationStatus",
+      "group": "crud",
+      "op": "create",
+      "method": "POST",
+      "path": "/conservationstatus/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "ConservationStatus"
+      },
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "ConservationStatus",
+        "key": "conservationstatus"
+      }
+    },
+    {
+      "entity": "ConservationStatus",
+      "group": "crud",
+      "op": "bulkCreate",
+      "method": "POST",
+      "path": "/conservationstatus/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create_list",
+        "entity": "ConservationStatus"
+      },
+      "response": {
+        "kind": "bulk_create",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "ConservationStatus",
+      "group": "crud",
+      "op": "bulkDelete",
+      "method": "DELETE",
+      "path": "/conservationstatus/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "id_list",
+        "type": "int"
+      },
+      "response": {
+        "kind": "bulk_delete",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "ConservationStatus",
+      "group": "crud",
+      "op": "update",
+      "method": "PUT",
+      "path": "/conservationstatus/{conservationstatus_id}/",
+      "path_params": [
+        {
+          "name": "conservationstatus_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "ConservationStatus"
+      },
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "ConservationStatus",
+        "key": "conservationstatus"
+      }
+    },
+    {
+      "entity": "ConservationStatus",
+      "group": "crud",
+      "op": "delete",
+      "method": "DELETE",
+      "path": "/conservationstatus/{conservationstatus_id}/",
+      "path_params": [
+        {
+          "name": "conservationstatus_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "record",
+        "entity": "ConservationStatus"
+      }
+    },
+    {
+      "entity": "ConservationStatus",
+      "group": "relation",
+      "op": "add",
+      "method": "POST",
+      "path": "/conservationstatus/{conservationstatus_id}/taxa/{taxon_id}/",
+      "path_params": [
+        {
+          "name": "conservationstatus_id",
+          "type": "int"
+        },
+        {
+          "name": "taxon_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "message"
+      },
+      "end": "taxa",
+      "target": "Taxon"
+    },
+    {
+      "entity": "ConservationStatus",
+      "group": "relation",
+      "op": "remove",
+      "method": "DELETE",
+      "path": "/conservationstatus/{conservationstatus_id}/taxa/{taxon_id}/",
+      "path_params": [
+        {
+          "name": "conservationstatus_id",
+          "type": "int"
+        },
+        {
+          "name": "taxon_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "message"
+      },
+      "end": "taxa",
+      "target": "Taxon"
+    },
+    {
+      "entity": "ConservationStatus",
+      "group": "relation",
+      "op": "list",
+      "method": "GET",
+      "path": "/conservationstatus/{conservationstatus_id}/taxa/",
+      "path_params": [
+        {
+          "name": "conservationstatus_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "related",
+        "entity": "Taxon",
+        "key": "taxa",
+        "owner_key": "conservationstatus_id"
+      },
+      "end": "taxa",
+      "target": "Taxon"
+    },
+    {
+      "entity": "Dataset",
+      "group": "crud",
+      "op": "list",
+      "method": "GET",
+      "path": "/dataset/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "Dataset",
+        "detailed": "records_detailed"
+      }
+    },
+    {
+      "entity": "Dataset",
+      "group": "crud",
+      "op": "count",
+      "method": "GET",
+      "path": "/dataset/count/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "count"
+      }
+    },
+    {
+      "entity": "Dataset",
+      "group": "crud",
+      "op": "page",
+      "method": "GET",
+      "path": "/dataset/paginated/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "skip",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": 100
+        },
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "page",
+        "entity": "Dataset"
+      }
+    },
+    {
+      "entity": "Dataset",
+      "group": "crud",
+      "op": "search",
+      "method": "GET",
+      "path": "/dataset/search/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "dataset_id",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "dataset_name",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "Dataset"
+      }
+    },
+    {
+      "entity": "Dataset",
+      "group": "crud",
+      "op": "get",
+      "method": "GET",
+      "path": "/dataset/{dataset_id}/",
+      "path_params": [
+        {
+          "name": "dataset_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Dataset",
+        "key": "dataset"
+      }
+    },
+    {
+      "entity": "Dataset",
+      "group": "crud",
+      "op": "create",
+      "method": "POST",
+      "path": "/dataset/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "Dataset"
+      },
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Dataset",
+        "key": "dataset"
+      }
+    },
+    {
+      "entity": "Dataset",
+      "group": "crud",
+      "op": "bulkCreate",
+      "method": "POST",
+      "path": "/dataset/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create_list",
+        "entity": "Dataset"
+      },
+      "response": {
+        "kind": "bulk_create",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "Dataset",
+      "group": "crud",
+      "op": "bulkDelete",
+      "method": "DELETE",
+      "path": "/dataset/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "id_list",
+        "type": "int"
+      },
+      "response": {
+        "kind": "bulk_delete",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "Dataset",
+      "group": "crud",
+      "op": "update",
+      "method": "PUT",
+      "path": "/dataset/{dataset_id}/",
+      "path_params": [
+        {
+          "name": "dataset_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "Dataset"
+      },
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Dataset",
+        "key": "dataset"
+      }
+    },
+    {
+      "entity": "Dataset",
+      "group": "crud",
+      "op": "delete",
+      "method": "DELETE",
+      "path": "/dataset/{dataset_id}/",
+      "path_params": [
+        {
+          "name": "dataset_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "record",
+        "entity": "Dataset"
+      }
+    },
+    {
+      "entity": "Dataset",
+      "group": "relation",
+      "op": "list",
+      "method": "GET",
+      "path": "/dataset/{dataset_id}/occurrences/",
+      "path_params": [
+        {
+          "name": "dataset_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "related",
+        "entity": "Occurrence",
+        "key": "occurrences",
+        "owner_key": "dataset_id"
+      },
+      "end": "occurrences",
+      "target": "Occurrence"
+    },
+    {
+      "entity": "DatasetSummary",
+      "group": "crud",
+      "op": "list",
+      "method": "GET",
+      "path": "/datasetsummary/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "DatasetSummary",
+        "detailed": null
+      }
+    },
+    {
+      "entity": "DatasetSummary",
+      "group": "crud",
+      "op": "count",
+      "method": "GET",
+      "path": "/datasetsummary/count/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "count"
+      }
+    },
+    {
+      "entity": "DatasetSummary",
+      "group": "crud",
+      "op": "page",
+      "method": "GET",
+      "path": "/datasetsummary/paginated/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "skip",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": 100
+        },
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "page",
+        "entity": "DatasetSummary"
+      }
+    },
+    {
+      "entity": "DatasetSummary",
+      "group": "crud",
+      "op": "search",
+      "method": "GET",
+      "path": "/datasetsummary/search/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "dataset_name",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "first_year",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "last_year",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "DatasetSummary"
+      }
+    },
+    {
+      "entity": "DatasetSummary",
+      "group": "crud",
+      "op": "get",
+      "method": "GET",
+      "path": "/datasetsummary/{datasetsummary_id}/",
+      "path_params": [
+        {
+          "name": "datasetsummary_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "DatasetSummary",
+        "key": "datasetsummary"
+      }
+    },
+    {
+      "entity": "DatasetSummary",
+      "group": "crud",
+      "op": "create",
+      "method": "POST",
+      "path": "/datasetsummary/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "DatasetSummary"
+      },
+      "response": {
+        "kind": "record",
+        "entity": "DatasetSummary"
+      }
+    },
+    {
+      "entity": "DatasetSummary",
+      "group": "crud",
+      "op": "bulkCreate",
+      "method": "POST",
+      "path": "/datasetsummary/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create_list",
+        "entity": "DatasetSummary"
+      },
+      "response": {
+        "kind": "bulk_create",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "DatasetSummary",
+      "group": "crud",
+      "op": "bulkDelete",
+      "method": "DELETE",
+      "path": "/datasetsummary/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "id_list",
+        "type": "int"
+      },
+      "response": {
+        "kind": "bulk_delete",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "DatasetSummary",
+      "group": "crud",
+      "op": "update",
+      "method": "PUT",
+      "path": "/datasetsummary/{datasetsummary_id}/",
+      "path_params": [
+        {
+          "name": "datasetsummary_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "DatasetSummary"
+      },
+      "response": {
+        "kind": "record",
+        "entity": "DatasetSummary"
+      }
+    },
+    {
+      "entity": "DatasetSummary",
+      "group": "crud",
+      "op": "delete",
+      "method": "DELETE",
+      "path": "/datasetsummary/{datasetsummary_id}/",
+      "path_params": [
+        {
+          "name": "datasetsummary_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "record",
+        "entity": "DatasetSummary"
+      }
+    },
+    {
+      "entity": "Event",
+      "group": "crud",
+      "op": "list",
+      "method": "GET",
+      "path": "/event/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "Event",
+        "detailed": "records_detailed"
+      }
+    },
+    {
+      "entity": "Event",
+      "group": "crud",
+      "op": "count",
+      "method": "GET",
+      "path": "/event/count/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "count"
+      }
+    },
+    {
+      "entity": "Event",
+      "group": "crud",
+      "op": "page",
+      "method": "GET",
+      "path": "/event/paginated/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "skip",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": 100
+        },
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "page",
+        "entity": "Event"
+      }
+    },
+    {
+      "entity": "Event",
+      "group": "crud",
+      "op": "search",
+      "method": "GET",
+      "path": "/event/search/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "event_id",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "event_remarks",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "habitat",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "parent_event_id",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "sampling_protocol",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "verbatim_event_date",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "Event"
+      }
+    },
+    {
+      "entity": "Event",
+      "group": "crud",
+      "op": "get",
+      "method": "GET",
+      "path": "/event/{event_id}/",
+      "path_params": [
+        {
+          "name": "event_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Event",
+        "key": "event"
+      }
+    },
+    {
+      "entity": "Event",
+      "group": "crud",
+      "op": "create",
+      "method": "POST",
+      "path": "/event/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "Event"
+      },
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Event",
+        "key": "event"
+      }
+    },
+    {
+      "entity": "Event",
+      "group": "crud",
+      "op": "bulkCreate",
+      "method": "POST",
+      "path": "/event/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create_list",
+        "entity": "Event"
+      },
+      "response": {
+        "kind": "bulk_create",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "Event",
+      "group": "crud",
+      "op": "bulkDelete",
+      "method": "DELETE",
+      "path": "/event/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "id_list",
+        "type": "int"
+      },
+      "response": {
+        "kind": "bulk_delete",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "Event",
+      "group": "crud",
+      "op": "update",
+      "method": "PUT",
+      "path": "/event/{event_id}/",
+      "path_params": [
+        {
+          "name": "event_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "Event"
+      },
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Event",
+        "key": "event"
+      }
+    },
+    {
+      "entity": "Event",
+      "group": "crud",
+      "op": "delete",
+      "method": "DELETE",
+      "path": "/event/{event_id}/",
+      "path_params": [
+        {
+          "name": "event_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "record",
+        "entity": "Event"
+      }
+    },
+    {
+      "entity": "Event",
+      "group": "relation",
+      "op": "list",
+      "method": "GET",
+      "path": "/event/{event_id}/occurrences/",
+      "path_params": [
+        {
+          "name": "event_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "related",
+        "entity": "Occurrence",
+        "key": "occurrences",
+        "owner_key": "event_id"
+      },
+      "end": "occurrences",
+      "target": "Occurrence"
+    },
+    {
+      "entity": "KingdomSummary",
+      "group": "crud",
+      "op": "list",
+      "method": "GET",
+      "path": "/kingdomsummary/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "KingdomSummary",
+        "detailed": null
+      }
+    },
+    {
+      "entity": "KingdomSummary",
+      "group": "crud",
+      "op": "count",
+      "method": "GET",
+      "path": "/kingdomsummary/count/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "count"
+      }
+    },
+    {
+      "entity": "KingdomSummary",
+      "group": "crud",
+      "op": "page",
+      "method": "GET",
+      "path": "/kingdomsummary/paginated/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "skip",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": 100
+        },
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "page",
+        "entity": "KingdomSummary"
+      }
+    },
+    {
+      "entity": "KingdomSummary",
+      "group": "crud",
+      "op": "search",
+      "method": "GET",
+      "path": "/kingdomsummary/search/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "kingdom",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "taxa",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "KingdomSummary"
+      }
+    },
+    {
+      "entity": "KingdomSummary",
+      "group": "crud",
+      "op": "get",
+      "method": "GET",
+      "path": "/kingdomsummary/{kingdomsummary_id}/",
+      "path_params": [
+        {
+          "name": "kingdomsummary_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "KingdomSummary",
+        "key": "kingdomsummary"
+      }
+    },
+    {
+      "entity": "KingdomSummary",
+      "group": "crud",
+      "op": "create",
+      "method": "POST",
+      "path": "/kingdomsummary/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "KingdomSummary"
+      },
+      "response": {
+        "kind": "record",
+        "entity": "KingdomSummary"
+      }
+    },
+    {
+      "entity": "KingdomSummary",
+      "group": "crud",
+      "op": "bulkCreate",
+      "method": "POST",
+      "path": "/kingdomsummary/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create_list",
+        "entity": "KingdomSummary"
+      },
+      "response": {
+        "kind": "bulk_create",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "KingdomSummary",
+      "group": "crud",
+      "op": "bulkDelete",
+      "method": "DELETE",
+      "path": "/kingdomsummary/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "id_list",
+        "type": "int"
+      },
+      "response": {
+        "kind": "bulk_delete",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "KingdomSummary",
+      "group": "crud",
+      "op": "update",
+      "method": "PUT",
+      "path": "/kingdomsummary/{kingdomsummary_id}/",
+      "path_params": [
+        {
+          "name": "kingdomsummary_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "KingdomSummary"
+      },
+      "response": {
+        "kind": "record",
+        "entity": "KingdomSummary"
+      }
+    },
+    {
+      "entity": "KingdomSummary",
+      "group": "crud",
+      "op": "delete",
+      "method": "DELETE",
+      "path": "/kingdomsummary/{kingdomsummary_id}/",
+      "path_params": [
+        {
+          "name": "kingdomsummary_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "record",
+        "entity": "KingdomSummary"
+      }
+    },
+    {
+      "entity": "Location",
+      "group": "crud",
+      "op": "list",
+      "method": "GET",
+      "path": "/location/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "Location",
+        "detailed": "records_detailed"
+      }
+    },
+    {
+      "entity": "Location",
+      "group": "crud",
+      "op": "count",
+      "method": "GET",
+      "path": "/location/count/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "count"
+      }
+    },
+    {
+      "entity": "Location",
+      "group": "crud",
+      "op": "page",
+      "method": "GET",
+      "path": "/location/paginated/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "skip",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": 100
+        },
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "page",
+        "entity": "Location"
+      }
+    },
+    {
+      "entity": "Location",
+      "group": "crud",
+      "op": "search",
+      "method": "GET",
+      "path": "/location/search/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "decimal_latitude",
+          "type": "float",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "decimal_longitude",
+          "type": "float",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "geodetic_datum",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "locality",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "verbatim_coordinates",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "verbatim_locality",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "Location"
+      }
+    },
+    {
+      "entity": "Location",
+      "group": "crud",
+      "op": "get",
+      "method": "GET",
+      "path": "/location/{location_id}/",
+      "path_params": [
+        {
+          "name": "location_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Location",
+        "key": "location"
+      }
+    },
+    {
+      "entity": "Location",
+      "group": "crud",
+      "op": "create",
+      "method": "POST",
+      "path": "/location/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "Location"
+      },
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Location",
+        "key": "location"
+      }
+    },
+    {
+      "entity": "Location",
+      "group": "crud",
+      "op": "bulkCreate",
+      "method": "POST",
+      "path": "/location/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create_list",
+        "entity": "Location"
+      },
+      "response": {
+        "kind": "bulk_create",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "Location",
+      "group": "crud",
+      "op": "bulkDelete",
+      "method": "DELETE",
+      "path": "/location/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "id_list",
+        "type": "int"
+      },
+      "response": {
+        "kind": "bulk_delete",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "Location",
+      "group": "crud",
+      "op": "update",
+      "method": "PUT",
+      "path": "/location/{location_id}/",
+      "path_params": [
+        {
+          "name": "location_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "Location"
+      },
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Location",
+        "key": "location"
+      }
+    },
+    {
+      "entity": "Location",
+      "group": "crud",
+      "op": "delete",
+      "method": "DELETE",
+      "path": "/location/{location_id}/",
+      "path_params": [
+        {
+          "name": "location_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "record",
+        "entity": "Location"
+      }
+    },
+    {
+      "entity": "Location",
+      "group": "relation",
+      "op": "list",
+      "method": "GET",
+      "path": "/location/{location_id}/occurrences/",
+      "path_params": [
+        {
+          "name": "location_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "related",
+        "entity": "Occurrence",
+        "key": "occurrences",
+        "owner_key": "location_id"
+      },
+      "end": "occurrences",
+      "target": "Occurrence"
+    },
+    {
+      "entity": "MapCell",
+      "group": "crud",
+      "op": "list",
+      "method": "GET",
+      "path": "/mapcell/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "MapCell",
+        "detailed": null
+      }
+    },
+    {
+      "entity": "MapCell",
+      "group": "crud",
+      "op": "count",
+      "method": "GET",
+      "path": "/mapcell/count/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "count"
+      }
+    },
+    {
+      "entity": "MapCell",
+      "group": "crud",
+      "op": "page",
+      "method": "GET",
+      "path": "/mapcell/paginated/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "skip",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": 100
+        },
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "page",
+        "entity": "MapCell"
+      }
+    },
+    {
+      "entity": "MapCell",
+      "group": "crud",
+      "op": "search",
+      "method": "GET",
+      "path": "/mapcell/search/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "invasive_records",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "label",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "latitude",
+          "type": "float",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "longitude",
+          "type": "float",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "threatened_records",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "MapCell"
+      }
+    },
+    {
+      "entity": "MapCell",
+      "group": "crud",
+      "op": "get",
+      "method": "GET",
+      "path": "/mapcell/{mapcell_id}/",
+      "path_params": [
+        {
+          "name": "mapcell_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "MapCell",
+        "key": "mapcell"
+      }
+    },
+    {
+      "entity": "MapCell",
+      "group": "crud",
+      "op": "create",
+      "method": "POST",
+      "path": "/mapcell/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "MapCell"
+      },
+      "response": {
+        "kind": "record",
+        "entity": "MapCell"
+      }
+    },
+    {
+      "entity": "MapCell",
+      "group": "crud",
+      "op": "bulkCreate",
+      "method": "POST",
+      "path": "/mapcell/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create_list",
+        "entity": "MapCell"
+      },
+      "response": {
+        "kind": "bulk_create",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "MapCell",
+      "group": "crud",
+      "op": "bulkDelete",
+      "method": "DELETE",
+      "path": "/mapcell/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "id_list",
+        "type": "int"
+      },
+      "response": {
+        "kind": "bulk_delete",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "MapCell",
+      "group": "crud",
+      "op": "update",
+      "method": "PUT",
+      "path": "/mapcell/{mapcell_id}/",
+      "path_params": [
+        {
+          "name": "mapcell_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "MapCell"
+      },
+      "response": {
+        "kind": "record",
+        "entity": "MapCell"
+      }
+    },
+    {
+      "entity": "MapCell",
+      "group": "crud",
+      "op": "delete",
+      "method": "DELETE",
+      "path": "/mapcell/{mapcell_id}/",
+      "path_params": [
+        {
+          "name": "mapcell_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "record",
+        "entity": "MapCell"
+      }
+    },
+    {
+      "entity": "Multimedia",
+      "group": "crud",
+      "op": "list",
+      "method": "GET",
+      "path": "/multimedia/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "Multimedia",
+        "detailed": "records_detailed"
+      }
+    },
+    {
+      "entity": "Multimedia",
+      "group": "crud",
+      "op": "count",
+      "method": "GET",
+      "path": "/multimedia/count/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "count"
+      }
+    },
+    {
+      "entity": "Multimedia",
+      "group": "crud",
+      "op": "page",
+      "method": "GET",
+      "path": "/multimedia/paginated/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "skip",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": 100
+        },
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "page",
+        "entity": "Multimedia"
+      }
+    },
+    {
+      "entity": "Multimedia",
+      "group": "crud",
+      "op": "search",
+      "method": "GET",
+      "path": "/multimedia/search/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "creator",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "identifier",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "multimedia_license",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "multimedia_type",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "publisher",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "references",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "rights_holder",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "title",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "Multimedia"
+      }
+    },
+    {
+      "entity": "Multimedia",
+      "group": "crud",
+      "op": "get",
+      "method": "GET",
+      "path": "/multimedia/{multimedia_id}/",
+      "path_params": [
+        {
+          "name": "multimedia_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Multimedia",
+        "key": "multimedia"
+      }
+    },
+    {
+      "entity": "Multimedia",
+      "group": "crud",
+      "op": "create",
+      "method": "POST",
+      "path": "/multimedia/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "Multimedia"
+      },
+      "response": {
+        "kind": "record",
+        "entity": "Multimedia"
+      }
+    },
+    {
+      "entity": "Multimedia",
+      "group": "crud",
+      "op": "bulkCreate",
+      "method": "POST",
+      "path": "/multimedia/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create_list",
+        "entity": "Multimedia"
+      },
+      "response": {
+        "kind": "bulk_create",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "Multimedia",
+      "group": "crud",
+      "op": "bulkDelete",
+      "method": "DELETE",
+      "path": "/multimedia/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "id_list",
+        "type": "int"
+      },
+      "response": {
+        "kind": "bulk_delete",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "Multimedia",
+      "group": "crud",
+      "op": "update",
+      "method": "PUT",
+      "path": "/multimedia/{multimedia_id}/",
+      "path_params": [
+        {
+          "name": "multimedia_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "Multimedia"
+      },
+      "response": {
+        "kind": "record",
+        "entity": "Multimedia"
+      }
+    },
+    {
+      "entity": "Multimedia",
+      "group": "crud",
+      "op": "delete",
+      "method": "DELETE",
+      "path": "/multimedia/{multimedia_id}/",
+      "path_params": [
+        {
+          "name": "multimedia_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "record",
+        "entity": "Multimedia"
+      }
+    },
+    {
+      "entity": "Occurrence",
+      "group": "crud",
+      "op": "list",
+      "method": "GET",
+      "path": "/occurrence/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "Occurrence",
+        "detailed": "records_detailed"
+      }
+    },
+    {
+      "entity": "Occurrence",
+      "group": "crud",
+      "op": "count",
+      "method": "GET",
+      "path": "/occurrence/count/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "count"
+      }
+    },
+    {
+      "entity": "Occurrence",
+      "group": "crud",
+      "op": "page",
+      "method": "GET",
+      "path": "/occurrence/paginated/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "skip",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": 100
+        },
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "page",
+        "entity": "Occurrence"
+      }
+    },
+    {
+      "entity": "Occurrence",
+      "group": "crud",
+      "op": "search",
+      "method": "GET",
+      "path": "/occurrence/search/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "associated_sequences",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "catalog_number",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "collection_id",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "dynamic_properties",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "identification_remarks",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "identified_by",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "identified_by_id",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "material_sample_id",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "occurrence_id",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "occurrence_remarks",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "organism_quantity",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "organism_quantity_type",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "other_catalog_numbers",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "preparations",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "record_number",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "recorded_by",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "recorded_by_id",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "type_status",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "Occurrence"
+      }
+    },
+    {
+      "entity": "Occurrence",
+      "group": "crud",
+      "op": "get",
+      "method": "GET",
+      "path": "/occurrence/{occurrence_id}/",
+      "path_params": [
+        {
+          "name": "occurrence_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Occurrence",
+        "key": "occurrence"
+      }
+    },
+    {
+      "entity": "Occurrence",
+      "group": "crud",
+      "op": "create",
+      "method": "POST",
+      "path": "/occurrence/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "Occurrence"
+      },
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Occurrence",
+        "key": "occurrence"
+      }
+    },
+    {
+      "entity": "Occurrence",
+      "group": "crud",
+      "op": "bulkCreate",
+      "method": "POST",
+      "path": "/occurrence/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create_list",
+        "entity": "Occurrence"
+      },
+      "response": {
+        "kind": "bulk_create",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "Occurrence",
+      "group": "crud",
+      "op": "bulkDelete",
+      "method": "DELETE",
+      "path": "/occurrence/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "id_list",
+        "type": "int"
+      },
+      "response": {
+        "kind": "bulk_delete",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "Occurrence",
+      "group": "crud",
+      "op": "update",
+      "method": "PUT",
+      "path": "/occurrence/{occurrence_id}/",
+      "path_params": [
+        {
+          "name": "occurrence_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "Occurrence"
+      },
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Occurrence",
+        "key": "occurrence"
+      }
+    },
+    {
+      "entity": "Occurrence",
+      "group": "crud",
+      "op": "delete",
+      "method": "DELETE",
+      "path": "/occurrence/{occurrence_id}/",
+      "path_params": [
+        {
+          "name": "occurrence_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "record",
+        "entity": "Occurrence"
+      }
+    },
+    {
+      "entity": "Occurrence",
+      "group": "relation",
+      "op": "list",
+      "method": "GET",
+      "path": "/occurrence/{occurrence_id}/multimedias/",
+      "path_params": [
+        {
+          "name": "occurrence_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "related",
+        "entity": "Multimedia",
+        "key": "multimedias",
+        "owner_key": "occurrence_id"
+      },
+      "end": "multimedias",
+      "target": "Multimedia"
+    },
+    {
+      "entity": "SpeciesAtRisk",
+      "group": "crud",
+      "op": "list",
+      "method": "GET",
+      "path": "/speciesatrisk/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "SpeciesAtRisk",
+        "detailed": null
+      }
+    },
+    {
+      "entity": "SpeciesAtRisk",
+      "group": "crud",
+      "op": "count",
+      "method": "GET",
+      "path": "/speciesatrisk/count/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "count"
+      }
+    },
+    {
+      "entity": "SpeciesAtRisk",
+      "group": "crud",
+      "op": "page",
+      "method": "GET",
+      "path": "/speciesatrisk/paginated/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "skip",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": 100
+        },
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "page",
+        "entity": "SpeciesAtRisk"
+      }
+    },
+    {
+      "entity": "SpeciesAtRisk",
+      "group": "crud",
+      "op": "search",
+      "method": "GET",
+      "path": "/speciesatrisk/search/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "individuals_counted",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "invasive",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "kingdom",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "last_year",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "legally_protected",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "records_with_count",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "red_list_category",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "scientific_name",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "squares_occupied",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "status",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "threatened",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "SpeciesAtRisk"
+      }
+    },
+    {
+      "entity": "SpeciesAtRisk",
+      "group": "crud",
+      "op": "get",
+      "method": "GET",
+      "path": "/speciesatrisk/{speciesatrisk_id}/",
+      "path_params": [
+        {
+          "name": "speciesatrisk_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "SpeciesAtRisk",
+        "key": "speciesatrisk"
+      }
+    },
+    {
+      "entity": "SpeciesAtRisk",
+      "group": "crud",
+      "op": "create",
+      "method": "POST",
+      "path": "/speciesatrisk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "SpeciesAtRisk"
+      },
+      "response": {
+        "kind": "record",
+        "entity": "SpeciesAtRisk"
+      }
+    },
+    {
+      "entity": "SpeciesAtRisk",
+      "group": "crud",
+      "op": "bulkCreate",
+      "method": "POST",
+      "path": "/speciesatrisk/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create_list",
+        "entity": "SpeciesAtRisk"
+      },
+      "response": {
+        "kind": "bulk_create",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "SpeciesAtRisk",
+      "group": "crud",
+      "op": "bulkDelete",
+      "method": "DELETE",
+      "path": "/speciesatrisk/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "id_list",
+        "type": "int"
+      },
+      "response": {
+        "kind": "bulk_delete",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "SpeciesAtRisk",
+      "group": "crud",
+      "op": "update",
+      "method": "PUT",
+      "path": "/speciesatrisk/{speciesatrisk_id}/",
+      "path_params": [
+        {
+          "name": "speciesatrisk_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "SpeciesAtRisk"
+      },
+      "response": {
+        "kind": "record",
+        "entity": "SpeciesAtRisk"
+      }
+    },
+    {
+      "entity": "SpeciesAtRisk",
+      "group": "crud",
+      "op": "delete",
+      "method": "DELETE",
+      "path": "/speciesatrisk/{speciesatrisk_id}/",
+      "path_params": [
+        {
+          "name": "speciesatrisk_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "record",
+        "entity": "SpeciesAtRisk"
+      }
+    },
+    {
+      "entity": "Taxon",
+      "group": "crud",
+      "op": "list",
+      "method": "GET",
+      "path": "/taxon/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "Taxon",
+        "detailed": "records_detailed"
+      }
+    },
+    {
+      "entity": "Taxon",
+      "group": "crud",
+      "op": "count",
+      "method": "GET",
+      "path": "/taxon/count/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "count"
+      }
+    },
+    {
+      "entity": "Taxon",
+      "group": "crud",
+      "op": "page",
+      "method": "GET",
+      "path": "/taxon/paginated/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "skip",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": 100
+        },
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "page",
+        "entity": "Taxon"
+      }
+    },
+    {
+      "entity": "Taxon",
+      "group": "crud",
+      "op": "search",
+      "method": "GET",
+      "path": "/taxon/search/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "phylum",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        },
+        {
+          "name": "scientific_name",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "Taxon"
+      }
+    },
+    {
+      "entity": "Taxon",
+      "group": "crud",
+      "op": "get",
+      "method": "GET",
+      "path": "/taxon/{taxon_id}/",
+      "path_params": [
+        {
+          "name": "taxon_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Taxon",
+        "key": "taxon"
+      }
+    },
+    {
+      "entity": "Taxon",
+      "group": "crud",
+      "op": "create",
+      "method": "POST",
+      "path": "/taxon/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "Taxon"
+      },
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Taxon",
+        "key": "taxon"
+      }
+    },
+    {
+      "entity": "Taxon",
+      "group": "crud",
+      "op": "bulkCreate",
+      "method": "POST",
+      "path": "/taxon/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create_list",
+        "entity": "Taxon"
+      },
+      "response": {
+        "kind": "bulk_create",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "Taxon",
+      "group": "crud",
+      "op": "bulkDelete",
+      "method": "DELETE",
+      "path": "/taxon/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "id_list",
+        "type": "int"
+      },
+      "response": {
+        "kind": "bulk_delete",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "Taxon",
+      "group": "crud",
+      "op": "update",
+      "method": "PUT",
+      "path": "/taxon/{taxon_id}/",
+      "path_params": [
+        {
+          "name": "taxon_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "Taxon"
+      },
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "Taxon",
+        "key": "taxon"
+      }
+    },
+    {
+      "entity": "Taxon",
+      "group": "crud",
+      "op": "delete",
+      "method": "DELETE",
+      "path": "/taxon/{taxon_id}/",
+      "path_params": [
+        {
+          "name": "taxon_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "record",
+        "entity": "Taxon"
+      }
+    },
+    {
+      "entity": "Taxon",
+      "group": "relation",
+      "op": "add",
+      "method": "POST",
+      "path": "/taxon/{taxon_id}/conservation_statuses/{conservationstatus_id}/",
+      "path_params": [
+        {
+          "name": "taxon_id",
+          "type": "int"
+        },
+        {
+          "name": "conservationstatus_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "message"
+      },
+      "end": "conservation_statuses",
+      "target": "ConservationStatus"
+    },
+    {
+      "entity": "Taxon",
+      "group": "relation",
+      "op": "remove",
+      "method": "DELETE",
+      "path": "/taxon/{taxon_id}/conservation_statuses/{conservationstatus_id}/",
+      "path_params": [
+        {
+          "name": "taxon_id",
+          "type": "int"
+        },
+        {
+          "name": "conservationstatus_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "message"
+      },
+      "end": "conservation_statuses",
+      "target": "ConservationStatus"
+    },
+    {
+      "entity": "Taxon",
+      "group": "relation",
+      "op": "list",
+      "method": "GET",
+      "path": "/taxon/{taxon_id}/conservation_statuses/",
+      "path_params": [
+        {
+          "name": "taxon_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "related",
+        "entity": "ConservationStatus",
+        "key": "conservation_statuses",
+        "owner_key": "taxon_id"
+      },
+      "end": "conservation_statuses",
+      "target": "ConservationStatus"
+    },
+    {
+      "entity": "Taxon",
+      "group": "relation",
+      "op": "list",
+      "method": "GET",
+      "path": "/taxon/{taxon_id}/occurrences/",
+      "path_params": [
+        {
+          "name": "taxon_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "related",
+        "entity": "Occurrence",
+        "key": "occurrences",
+        "owner_key": "taxon_id"
+      },
+      "end": "occurrences",
+      "target": "Occurrence"
+    },
+    {
+      "entity": "YearSummary",
+      "group": "crud",
+      "op": "list",
+      "method": "GET",
+      "path": "/yearsummary/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "YearSummary",
+        "detailed": null
+      }
+    },
+    {
+      "entity": "YearSummary",
+      "group": "crud",
+      "op": "count",
+      "method": "GET",
+      "path": "/yearsummary/count/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "count"
+      }
+    },
+    {
+      "entity": "YearSummary",
+      "group": "crud",
+      "op": "page",
+      "method": "GET",
+      "path": "/yearsummary/paginated/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "skip",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": 100
+        },
+        {
+          "name": "detailed",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "page",
+        "entity": "YearSummary"
+      }
+    },
+    {
+      "entity": "YearSummary",
+      "group": "crud",
+      "op": "search",
+      "method": "GET",
+      "path": "/yearsummary/search/",
+      "path_params": [],
+      "query": [
+        {
+          "name": "invasive_records",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "records",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "threatened_records",
+          "type": "int",
+          "default": null,
+          "match": "equals"
+        },
+        {
+          "name": "year",
+          "type": "str",
+          "default": null,
+          "match": "contains"
+        }
+      ],
+      "body": null,
+      "response": {
+        "kind": "records",
+        "entity": "YearSummary"
+      }
+    },
+    {
+      "entity": "YearSummary",
+      "group": "crud",
+      "op": "get",
+      "method": "GET",
+      "path": "/yearsummary/{yearsummary_id}/",
+      "path_params": [
+        {
+          "name": "yearsummary_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "wrapped_record",
+        "entity": "YearSummary",
+        "key": "yearsummary"
+      }
+    },
+    {
+      "entity": "YearSummary",
+      "group": "crud",
+      "op": "create",
+      "method": "POST",
+      "path": "/yearsummary/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "YearSummary"
+      },
+      "response": {
+        "kind": "record",
+        "entity": "YearSummary"
+      }
+    },
+    {
+      "entity": "YearSummary",
+      "group": "crud",
+      "op": "bulkCreate",
+      "method": "POST",
+      "path": "/yearsummary/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "create_list",
+        "entity": "YearSummary"
+      },
+      "response": {
+        "kind": "bulk_create",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "YearSummary",
+      "group": "crud",
+      "op": "bulkDelete",
+      "method": "DELETE",
+      "path": "/yearsummary/bulk/",
+      "path_params": [],
+      "query": [],
+      "body": {
+        "kind": "id_list",
+        "type": "int"
+      },
+      "response": {
+        "kind": "bulk_delete",
+        "id_type": "int"
+      }
+    },
+    {
+      "entity": "YearSummary",
+      "group": "crud",
+      "op": "update",
+      "method": "PUT",
+      "path": "/yearsummary/{yearsummary_id}/",
+      "path_params": [
+        {
+          "name": "yearsummary_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": {
+        "kind": "create",
+        "entity": "YearSummary"
+      },
+      "response": {
+        "kind": "record",
+        "entity": "YearSummary"
+      }
+    },
+    {
+      "entity": "YearSummary",
+      "group": "crud",
+      "op": "delete",
+      "method": "DELETE",
+      "path": "/yearsummary/{yearsummary_id}/",
+      "path_params": [
+        {
+          "name": "yearsummary_id",
+          "type": "int"
+        }
+      ],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "record",
+        "entity": "YearSummary"
+      }
+    },
+    {
+      "entity": null,
+      "group": "system",
+      "op": "root",
+      "method": "GET",
+      "path": "/",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "info"
+      }
+    },
+    {
+      "entity": null,
+      "group": "system",
+      "op": "health",
+      "method": "GET",
+      "path": "/health",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "health"
+      }
+    },
+    {
+      "entity": null,
+      "group": "system",
+      "op": "statistics",
+      "method": "GET",
+      "path": "/statistics",
+      "path_params": [],
+      "query": [],
+      "body": null,
+      "response": {
+        "kind": "statistics"
+      }
+    }
+  ]
+}

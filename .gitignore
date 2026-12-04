@@ -1,0 +1,30 @@
+# Secret: the OpenAI key read by app/run_agent.py
+.env
+
+# Python environments and caches
+.venv/
+.venv-agent/
+__pycache__/
+
+# Node packages and frontend builds
+node_modules/
+out/app/frontend/dist/
+deploy/frontend-build/
+
+# Data, at any depth: downloaded archives and caches (data/) and the generated
+# backend's database folder (out/app/backend/data/). Rebuilt with the README commands.
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Raw GloBI / GBIF responses of traits/build_traits.py (re-fetchable)
+traits/.cache/
+
+# Staging folder of tools/build_full_db.py
+out/full/
+
+# Logs and macOS
+*.log
+.DS_Store

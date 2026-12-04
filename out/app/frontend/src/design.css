@@ -1,0 +1,177 @@
+/* A design is written against the browser's defaults, which the Tailwind reset
+   imported by index.css (layer base) removes. Restore the ones a page shows:
+   the sizes and weights of headings and the look of a plain button. The rules
+   stay in that layer, so the design's own rules and utility classes win; text
+   colour keeps inheriting, and the runtime components (.bsr-runtime: tables,
+   charts, maps, dialogs) keep their own look. */
+@layer base {
+  .app-main :is(h1, h2, h3, h4, h5, h6):not(.bsr-runtime *) {
+    font-size: revert;
+    font-weight: revert;
+  }
+  .app-main button:not(.bsr-runtime *) {
+    background-color: revert;
+    border: revert;
+    border-radius: revert;
+    padding: revert;
+  }
+}
+
+/* Design stylesheet carried over from the GUI model (GUIModel.stylesheet). */
+
+/* Field-record look: lichen ground, white sheets, moss for records, rowan red for threatened, amber for invasive.
+   Layout: content on the left, the assistant docked on the right of every screen. */
+:root { --ink: #14211d; --muted: #55635d; --ground: #e8ede7; --sheet: #ffffff; --line: #c9d3cb;
+        --moss: #2f6b4f; --moss-soft: #dbe8df; --rowan: #b3261e; --amber: #a86a12;
+        --ui: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        --species: 'Newsreader', Georgia, 'Times New Roman', serif; --bar: 56px; --panel: 420px; }
+body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--ui); font-size: 15px;
+       -webkit-font-smoothing: antialiased; }
+.app-main { max-width: none; padding: 0; margin: 0; }
+
+/* shell: one grid per screen */
+#Notebook { display: grid; grid-template-columns: minmax(0, 1fr) var(--panel); align-content: start; min-height: 100vh; }
+#Notebook > * { grid-column: 1; margin: 24px 40px 0; min-width: 0; width: auto !important; box-sizing: border-box; }
+#Notebook > *:nth-last-child(2) { margin-bottom: 56px; }
+
+/* top bar: the app's name, then five destinations, in their display_order (see the end of this file:
+   the generator's alphabetical order is replaced), which is also the keyboard order. */
+nav[id$='_menu'] { grid-column: 1 / -1 !important; margin: 0 !important; position: sticky; top: 0; z-index: 1500;
+  height: var(--bar); box-sizing: border-box; display: flex; align-items: center; gap: 28px; padding: 0 40px;
+  background: var(--ink); color: #fff; }
+nav[id$='_menu']::before { content: 'Species Invader'; flex: none; padding-left: 38px; min-height: 28px; display: flex;
+  align-items: center; background: url('/logo.svg') left center / 28px 28px no-repeat; font-weight: 700; font-size: 16px;
+  letter-spacing: -0.01em; white-space: nowrap; }
+nav[id$='_menu'] ul { display: flex; flex-wrap: nowrap; gap: 4px; min-width: 0; }
+nav[id$='_menu'] li { margin: 0 !important; flex: none; }
+nav[id$='_menu'] a { display: block; padding: 7px 12px; border: 1px solid transparent; border-radius: 6px;
+  color: #d5ded8; text-decoration: none; font-weight: 500; font-size: 14px; white-space: nowrap; }
+nav[id$='_menu'] a:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+nav[id$='_menu'] a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* every destination looks the same; only the current screen is filled (next rule) */
+#Home nav a[href='/'], #Invader nav a[href='/introduce'], #Notebook nav a[href='/notebook'], #Explorer nav a[href='/explore'],
+#About nav a[href='/about'] {
+  background: #fff; border-color: #fff; color: var(--ink); }
+
+/* Home, Species Invader, Explorer and About: a hand-written page fills the screen under the bar */
+#Home, #Invader, #Explorer, #About { display: grid; grid-template-columns: minmax(0, 1fr) var(--panel); align-content: start;
+  min-height: 100vh; }
+#Home iframe, #Invader iframe, #Explorer iframe, #About iframe { grid-column: 1; display: block; width: 100%; height: calc(100vh - var(--bar));
+  border: 0; background: var(--ground); }
+
+/* the assistant is a column of the screen */
+/* the generator's own footer repeats the credit that is now in the bar, and adds an empty scroll */
+main + footer { display: none !important; }
+
+/* credit at the right end of the bar, on every screen */
+nav[id$='_menu'] a.bar-credit { margin-left: auto; flex: none; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 6px; color: #fff; font-size: 13px; font-weight: 500; }
+nav[id$='_menu'] a.bar-credit:hover { background: rgba(255, 255, 255, 0.12); }
+@media (max-width: 900px) { nav[id$='_menu'] a.bar-credit { display: none; } }
+
+/* Notebook tools: export to PDF, remove a block */
+.nb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+.nb-hint { color: var(--muted, #4a5a53); font-size: 13px; }
+.nb-print-head { display: none; }
+.nb-remove { position: absolute; top: 8px; right: 8px; z-index: 5; opacity: 0.85; }
+.nb-remove:hover, .nb-remove:focus-visible { opacity: 1; }
+@media print {
+  @page { margin: 14mm; }
+  html, body { background: #fff !important; }
+  nav[id$='_menu'], #assistant_panel, .nb-remove, .nb-hint, .av-button, .av-card-actions, .av-sql,
+  .leaflet-control-container { display: none !important; }
+  .nb-print-head { display: block; margin: 0 0 8px; font-size: 11px; color: #4a5a53; }
+  #Notebook { display: block !important; min-height: 0 !important; }
+  #Notebook > * { margin: 14px 0 0 !important; }
+  .av-card, #records_per_year, #invasive_per_year, [id$='_figures'] { break-inside: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+#assistant_panel { grid-column: 2 !important; grid-row: 2 / span 40; margin: 0 !important; position: sticky;
+  top: var(--bar); height: calc(100vh - var(--bar)); align-self: start; }
+
+/* headings */
+[id$='_heading'] { margin-top: 36px !important; }
+[id$='_heading_title'] { margin: 0 0 6px; font-size: 30px !important; font-weight: 700 !important;
+  letter-spacing: -0.02em; line-height: 1.15; text-wrap: balance; }
+[id$='_heading_lede'] { margin: 0; color: var(--muted); max-width: 68ch; line-height: 1.5; font-size: 16px !important; }
+
+/* figures: the coloured rule says what kind of record it counts */
+#notebook_figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+#notebook_figures > div { background: var(--sheet) !important; border: 1px solid var(--line);
+  border-top: 4px solid var(--moss); border-radius: 4px !important; box-shadow: none !important;
+  padding: 16px 18px 14px !important; min-height: 0 !important; font-family: var(--ui) !important; }
+#notebook_figures > #threatened_total { border-top-color: var(--rowan); }
+#notebook_figures > #invasive_total { border-top-color: var(--amber); }
+#notebook_figures > #species_at_risk { border-top-color: var(--ink); }
+#notebook_figures > div > div:first-child { color: var(--muted) !important; font-size: 13px !important;
+  font-weight: 500 !important; margin-bottom: 10px !important; line-height: 1.3; min-height: 2.6em; }
+#notebook_figures > div > div:nth-child(2) { color: var(--ink) !important; font-size: 34px !important;
+  font-weight: 700 !important; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin: 0 !important; }
+
+/* charts sit on sheets */
+.bsr-runtime[id$='_per_year'] { background: var(--sheet); border: 1px solid var(--line); border-radius: 4px;
+  padding: 18px 18px 8px; box-sizing: border-box; margin-bottom: 0 !important; }
+.bsr-runtime h3 { text-align: left !important; margin: 0 0 12px !important; font-size: 16px !important;
+  font-weight: 600 !important; color: var(--ink) !important; }
+#notebook_charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.recharts-text, .recharts-legend-item-text { font-family: var(--ui); font-size: 12px; }
+
+/* a section of a screen: a title and one line saying how to read what follows */
+#species_section { margin-top: 40px !important; }
+#species_section_title { margin: 0 0 4px; font-size: 20px !important; font-weight: 700 !important;
+  letter-spacing: -0.01em; }
+#species_section_note { margin: 0; color: var(--muted); max-width: 80ch; line-height: 1.5; font-size: 14px !important; }
+#species_table { margin-top: 12px !important; }
+/* the section above names the table on screen; its own heading stays for screen readers */
+#species_table > h3 { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; }
+
+/* the board: charts and maps put on the page from the assistant (drawn by AssistantViews.tsx); hidden when empty */
+#notebook_board:empty { display: none; }
+.av-slot { min-width: 0; }
+
+/* tables read like a register, not a widget */
+.table-wrapper { background: var(--sheet) !important; border: 1px solid var(--line); border-radius: 4px !important;
+  box-shadow: none !important; padding: 20px !important; }
+.table-wrapper table { font-family: var(--ui) !important; width: 100%; }
+.table-wrapper thead tr { background: transparent !important; color: var(--ink) !important;
+  border-bottom: 2px solid var(--ink); }
+.table-wrapper th { font-size: 13px; font-weight: 600 !important; padding: 8px 12px !important; }
+.table-wrapper th svg, .table-wrapper th button { color: var(--muted) !important; }
+.table-wrapper tbody tr { background: transparent !important; border-bottom: 1px solid var(--line) !important; }
+.table-wrapper tbody tr:hover { background: var(--moss-soft) !important; }
+.table-wrapper td { color: var(--ink) !important; font-variant-numeric: tabular-nums; }
+/* the species register fits the column beside the open assistant: names and statuses wrap instead of being cut */
+#species_table th, #species_table td { padding: 8px 10px !important; }
+#species_table th span { white-space: normal; }
+#species_table td:first-child { font-family: var(--species); font-style: italic; font-size: 16px;
+  white-space: normal !important; max-width: none !important; min-width: 270px; }
+#species_table td:nth-child(2) { white-space: normal !important; max-width: none !important; min-width: 140px; }
+.table-wrapper button { border-radius: 4px !important; border-color: var(--line) !important;
+  background: var(--sheet) !important; color: var(--ink) !important; font-family: var(--ui); }
+.table-wrapper button:disabled { color: var(--muted) !important; background: var(--ground) !important; }
+
+/* narrow screens: the assistant follows the content */
+#assistant_panel[data-collapsed='true'] { border-left: 1px solid var(--line); }
+@media (max-width: 1180px) {
+  #Notebook, #Explorer, #Invader, #Home, #About { grid-template-columns: minmax(0, 1fr); }
+  #Home iframe, #Invader iframe, #Explorer iframe, #About iframe { height: 88vh; }
+  #assistant_panel[data-collapsed='true'] { height: auto !important; }
+  #Notebook > * { margin: 20px 20px 0; }
+  nav[id$='_menu'] { padding: 0 20px; gap: 20px; }
+  #assistant_panel { grid-column: 1 !important; grid-row: auto; position: static; height: 620px;
+    margin: 28px 20px 40px !important; }
+  #notebook_figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #notebook_charts { grid-template-columns: minmax(0, 1fr); }
+}
+/* phones: the logo stands for the name, so the three destinations stay on one line */
+@media (max-width: 560px) {
+  nav[id$='_menu'] { padding: 0 12px; gap: 10px; }
+  nav[id$='_menu']::before { font-size: 0; padding-left: 28px; }
+  nav[id$='_menu'] ul { gap: 2px; }
+  nav[id$='_menu'] a { padding: 7px 9px; font-size: 13.5px; }
+  #notebook_figures > div > div:nth-child(2) { font-size: 26px !important; }
+  .table-wrapper { padding: 12px !important; }
+  #species_table td:first-child { min-width: 160px; font-size: 15px; }
+}

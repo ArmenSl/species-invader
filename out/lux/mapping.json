@@ -1,0 +1,621 @@
+{
+  "model": "LuxBiodiversity",
+  "title": "data.mnhn.lu observation data",
+  "archives": [
+    "data/obs",
+    "data/random",
+    "data/ipt/gbif_fish_atlas_age/archive",
+    "data/ipt/gbif_water_directive_age/archive",
+    "data/gbif_inaturalist",
+    "data/gbif_observation_org",
+    "data/gbif_naturgucker"
+  ],
+  "classes": [
+    {
+      "class": "Occurrence",
+      "file": "occurrence.txt",
+      "columns": [
+        {
+          "index": 1,
+          "term": "collectionID",
+          "attribute": "collection_id",
+          "kind": "str"
+        },
+        {
+          "index": 4,
+          "term": "basisOfRecord",
+          "attribute": "basis_of_record",
+          "kind": "enum",
+          "literals": {
+            "HumanObservation": "HumanObservation",
+            "PreservedSpecimen": "PreservedSpecimen"
+          }
+        },
+        {
+          "index": 5,
+          "term": "dynamicProperties",
+          "attribute": "dynamic_properties",
+          "kind": "str"
+        },
+        {
+          "index": 6,
+          "term": "occurrenceID",
+          "attribute": "occurrence_id",
+          "kind": "str"
+        },
+        {
+          "index": 7,
+          "term": "catalogNumber",
+          "attribute": "catalog_number",
+          "kind": "str"
+        },
+        {
+          "index": 8,
+          "term": "recordNumber",
+          "attribute": "record_number",
+          "kind": "str"
+        },
+        {
+          "index": 9,
+          "term": "recordedBy",
+          "attribute": "recorded_by",
+          "kind": "str"
+        },
+        {
+          "index": 10,
+          "term": "recordedByID",
+          "attribute": "recorded_by_id",
+          "kind": "str"
+        },
+        {
+          "index": 11,
+          "term": "organismQuantity",
+          "attribute": "organism_quantity",
+          "kind": "str"
+        },
+        {
+          "index": 12,
+          "term": "organismQuantityType",
+          "attribute": "organism_quantity_type",
+          "kind": "str"
+        },
+        {
+          "index": 13,
+          "term": "otherCatalogNumbers",
+          "attribute": "other_catalog_numbers",
+          "kind": "str"
+        },
+        {
+          "index": 14,
+          "term": "occurrenceRemarks",
+          "attribute": "occurrence_remarks",
+          "kind": "str"
+        },
+        {
+          "index": 15,
+          "term": "preparations",
+          "attribute": "preparations",
+          "kind": "str"
+        },
+        {
+          "index": 16,
+          "term": "associatedSequences",
+          "attribute": "associated_sequences",
+          "kind": "str"
+        },
+        {
+          "index": 17,
+          "term": "materialSampleID",
+          "attribute": "material_sample_id",
+          "kind": "str"
+        },
+        {
+          "index": 32,
+          "term": "identificationQualifier",
+          "attribute": "identification_qualifier",
+          "kind": "enum",
+          "literals": {
+            "Confirmation": "Confirmation",
+            "Considered Correct": "Considered_Correct",
+            "Correct": "Correct",
+            "Invalid": "Invalid",
+            "Observation": "Observation",
+            "Original": "Original",
+            "Re-identification": "Re_identification",
+            "Unconfirmed": "Unconfirmed",
+            "Validation": "Validation",
+            "cf.": "cf",
+            "unknown": "unknown"
+          }
+        },
+        {
+          "index": 33,
+          "term": "typeStatus",
+          "attribute": "type_status",
+          "kind": "str"
+        },
+        {
+          "index": 34,
+          "term": "identifiedBy",
+          "attribute": "identified_by",
+          "kind": "str"
+        },
+        {
+          "index": 35,
+          "term": "identifiedByID",
+          "attribute": "identified_by_id",
+          "kind": "str"
+        },
+        {
+          "index": 36,
+          "term": "identificationRemarks",
+          "attribute": "identification_remarks",
+          "kind": "str"
+        }
+      ],
+      "role": "core",
+      "id_index": 0
+    },
+    {
+      "class": "Dataset",
+      "file": "occurrence.txt",
+      "columns": [
+        {
+          "index": 2,
+          "term": "datasetID",
+          "attribute": "dataset_id",
+          "kind": "str"
+        },
+        {
+          "index": 3,
+          "term": "datasetName",
+          "attribute": "dataset_name",
+          "kind": "str"
+        }
+      ],
+      "role": "shared",
+      "key": [
+        2
+      ],
+      "link": {
+        "from": "Occurrence",
+        "end": "dataset"
+      }
+    },
+    {
+      "class": "Event",
+      "file": "occurrence.txt",
+      "columns": [
+        {
+          "index": 18,
+          "term": "eventID",
+          "attribute": "event_id",
+          "kind": "str"
+        },
+        {
+          "index": 19,
+          "term": "parentEventID",
+          "attribute": "parent_event_id",
+          "kind": "str"
+        },
+        {
+          "index": 20,
+          "term": "eventDate",
+          "attribute": "event_date",
+          "kind": "date"
+        },
+        {
+          "index": 21,
+          "term": "verbatimEventDate",
+          "attribute": "verbatim_event_date",
+          "kind": "str"
+        },
+        {
+          "index": 22,
+          "term": "habitat",
+          "attribute": "habitat",
+          "kind": "str"
+        },
+        {
+          "index": 23,
+          "term": "samplingProtocol",
+          "attribute": "sampling_protocol",
+          "kind": "str"
+        },
+        {
+          "index": 24,
+          "term": "eventRemarks",
+          "attribute": "event_remarks",
+          "kind": "str"
+        }
+      ],
+      "role": "shared",
+      "key": [
+        18
+      ],
+      "link": {
+        "from": "Occurrence",
+        "end": "event"
+      }
+    },
+    {
+      "class": "Location",
+      "file": "occurrence.txt",
+      "columns": [
+        {
+          "index": 25,
+          "term": "locality",
+          "attribute": "locality",
+          "kind": "str"
+        },
+        {
+          "index": 26,
+          "term": "verbatimLocality",
+          "attribute": "verbatim_locality",
+          "kind": "str"
+        },
+        {
+          "index": 27,
+          "term": "decimalLatitude",
+          "attribute": "decimal_latitude",
+          "kind": "float"
+        },
+        {
+          "index": 28,
+          "term": "decimalLongitude",
+          "attribute": "decimal_longitude",
+          "kind": "float"
+        },
+        {
+          "index": 29,
+          "term": "geodeticDatum",
+          "attribute": "geodetic_datum",
+          "kind": "str"
+        },
+        {
+          "index": 30,
+          "term": "verbatimCoordinates",
+          "attribute": "verbatim_coordinates",
+          "kind": "str"
+        },
+        {
+          "index": 31,
+          "term": "verbatimCoordinateSystem",
+          "attribute": "verbatim_coordinate_system",
+          "kind": "enum",
+          "literals": {
+            "LTLN": "LTLN",
+            "LUGR": "LUGR",
+            "LUX": "LUX",
+            "UTM": "UTM"
+          }
+        }
+      ],
+      "role": "shared",
+      "key": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "link": {
+        "from": "Occurrence",
+        "end": "location"
+      }
+    },
+    {
+      "class": "Taxon",
+      "file": "occurrence.txt",
+      "columns": [
+        {
+          "index": 37,
+          "term": "scientificName",
+          "attribute": "scientific_name",
+          "kind": "str"
+        },
+        {
+          "index": 38,
+          "term": "kingdom",
+          "attribute": "kingdom",
+          "kind": "enum",
+          "literals": {
+            "Animalia": "Animalia",
+            "Bacteria": "Bacteria",
+            "Chromista": "Chromista",
+            "Fungi": "Fungi",
+            "Plantae": "Plantae",
+            "Protozoa": "Protozoa",
+            "Viruses": "Viruses"
+          }
+        },
+        {
+          "index": 39,
+          "term": "phylum",
+          "attribute": "phylum",
+          "kind": "str"
+        },
+        {
+          "index": 40,
+          "term": "taxonRank",
+          "attribute": "taxon_rank",
+          "kind": "enum",
+          "literals": {
+            "Family": "Family",
+            "Form": "Form",
+            "Genus": "Genus",
+            "Kingdom": "Kingdom",
+            "Order": "Order",
+            "Race": "Race",
+            "Section (Plants)": "Section_Plants",
+            "Species": "Species",
+            "Species Group": "Species_Group",
+            "Species Hybrid": "Species_Hybrid",
+            "Species aggregate": "Species_aggregate",
+            "Sub Genus": "Sub_Genus",
+            "Sub Order": "Sub_Order",
+            "Sub species": "Sub_species",
+            "Variety": "Variety",
+            "class": "class_",
+            "phylum": "phylum",
+            "subclass": "subclass",
+            "subfamily": "subfamily"
+          }
+        }
+      ],
+      "role": "shared",
+      "key": [
+        37,
+        38,
+        39,
+        40
+      ],
+      "link": {
+        "from": "Occurrence",
+        "end": "taxon"
+      }
+    },
+    {
+      "class": "Multimedia",
+      "file": "multimedia.txt",
+      "columns": [
+        {
+          "index": 1,
+          "term": "type",
+          "attribute": "multimedia_type",
+          "kind": "str"
+        },
+        {
+          "index": 2,
+          "term": "format",
+          "attribute": "multimedia_format",
+          "kind": "enum",
+          "literals": {
+            "application/octet-stream": "application_octet_stream",
+            "image/gif": "image_gif",
+            "image/jpeg": "image_jpeg",
+            "image/png": "image_png"
+          }
+        },
+        {
+          "index": 3,
+          "term": "identifier",
+          "attribute": "identifier",
+          "kind": "str"
+        },
+        {
+          "index": 4,
+          "term": "references",
+          "attribute": "references",
+          "kind": "str"
+        },
+        {
+          "index": 5,
+          "term": "title",
+          "attribute": "title",
+          "kind": "str"
+        },
+        {
+          "index": 6,
+          "term": "creator",
+          "attribute": "creator",
+          "kind": "str"
+        },
+        {
+          "index": 7,
+          "term": "publisher",
+          "attribute": "publisher",
+          "kind": "str"
+        },
+        {
+          "index": 8,
+          "term": "license",
+          "attribute": "multimedia_license",
+          "kind": "str"
+        },
+        {
+          "index": 9,
+          "term": "rightsHolder",
+          "attribute": "rights_holder",
+          "kind": "str"
+        }
+      ],
+      "role": "extension",
+      "coreid_index": 0,
+      "link": {
+        "to": "Occurrence",
+        "end": "occurrence"
+      }
+    },
+    {
+      "class": "ConservationStatus",
+      "file": "occurrence.txt",
+      "role": "tags",
+      "columns": [],
+      "source_index": 5,
+      "property": "Taxon status for Luxembourg",
+      "attach": "Taxon",
+      "labels": {
+        "Annexe I (EU Bird directive)": {
+          "scheme": "BirdDirective",
+          "category": null
+        },
+        "Annexe II/1 (EU Bird directive)": {
+          "scheme": "BirdDirective",
+          "category": null
+        },
+        "Annexe II/2 (EU Bird directive)": {
+          "scheme": "BirdDirective",
+          "category": null
+        },
+        "Annexe III/1 (EU Bird directive)": {
+          "scheme": "BirdDirective",
+          "category": null
+        },
+        "Annexe III/2 (EU Bird directive)": {
+          "scheme": "BirdDirective",
+          "category": null
+        },
+        "Bv - Brutvogel": {
+          "scheme": "Other",
+          "category": null
+        },
+        "Critically endangered - IUCN (2001)": {
+          "scheme": "RedList",
+          "category": "CR"
+        },
+        "Data deficient - IUCN (2001)": {
+          "scheme": "RedList",
+          "category": "DD"
+        },
+        "Endangered - IUCN (2001)": {
+          "scheme": "RedList",
+          "category": "EN"
+        },
+        "Extremely rare for Luxembourg": {
+          "scheme": "RedList",
+          "category": null
+        },
+        "Intégralement protégé": {
+          "scheme": "LegalProtection",
+          "category": null
+        },
+        "Least concern - IUCN (2001)": {
+          "scheme": "RedList",
+          "category": "LC"
+        },
+        "Near threatened -  IUCN (2001)": {
+          "scheme": "RedList",
+          "category": "NT"
+        },
+        "Not evaluated -  IUCN (2001)": {
+          "scheme": "RedList",
+          "category": "NE"
+        },
+        "Not threatened - IUCN (2001)": {
+          "scheme": "RedList",
+          "category": null
+        },
+        "PNPN 2007-2011 conservation (priorité 1)": {
+          "scheme": "ActionPlan",
+          "category": null
+        },
+        "PNPN 2007-2011 conservation (priorité 2)": {
+          "scheme": "ActionPlan",
+          "category": null
+        },
+        "PNPN 2007-2011 invasive/problémat. (1)": {
+          "scheme": "ActionPlan",
+          "category": null
+        },
+        "PNPN 2007-2011 invasive/problémat. (2)": {
+          "scheme": "ActionPlan",
+          "category": null
+        },
+        "Partiellement protégé": {
+          "scheme": "LegalProtection",
+          "category": null
+        },
+        "R - Rare": {
+          "scheme": "RedList",
+          "category": null
+        },
+        "R - Rare (Aves)": {
+          "scheme": "RedList",
+          "category": null
+        },
+        "R - Regionally restricted": {
+          "scheme": "RedList",
+          "category": null
+        },
+        "Regional Extinct": {
+          "scheme": "RedList",
+          "category": "RE"
+        },
+        "V - Art der Vorwarnliste": {
+          "scheme": "RedList",
+          "category": null
+        },
+        "Vanished": {
+          "scheme": "Other",
+          "category": null
+        },
+        "Vulnerable -  IUCN (2001)": {
+          "scheme": "RedList",
+          "category": "VU"
+        },
+        "Invasive alien species of Union concern (EU 1143/2014)": {
+          "scheme": "Invasive",
+          "category": null
+        },
+        "Red List of the Vascular Plants of Luxembourg 2025: Critically endangered (CR)": {
+          "scheme": "RedList",
+          "category": "CR"
+        },
+        "Red List of the Vascular Plants of Luxembourg 2025: Data deficient (DD)": {
+          "scheme": "RedList",
+          "category": "DD"
+        },
+        "Red List of the Vascular Plants of Luxembourg 2025: Endangered (EN)": {
+          "scheme": "RedList",
+          "category": "EN"
+        },
+        "Red List of the Vascular Plants of Luxembourg 2025: Least concern (LC)": {
+          "scheme": "RedList",
+          "category": "LC"
+        },
+        "Red List of the Vascular Plants of Luxembourg 2025: Not applicable (NA)": {
+          "scheme": "RedList",
+          "category": "NA"
+        },
+        "Red List of the Vascular Plants of Luxembourg 2025: Near threatened (NT)": {
+          "scheme": "RedList",
+          "category": "NT"
+        },
+        "Red List of the Vascular Plants of Luxembourg 2025: Regionally extinct (RE)": {
+          "scheme": "RedList",
+          "category": "RE"
+        },
+        "Red List of the Vascular Plants of Luxembourg 2025: Vulnerable (VU)": {
+          "scheme": "RedList",
+          "category": "VU"
+        }
+      },
+      "checklists": [
+        {
+          "label": "Invasive alien species of Union concern (EU 1143/2014)",
+          "archive": "data/unionlist",
+          "category_term": null
+        },
+        {
+          "label": "Red List of the Vascular Plants of Luxembourg 2025",
+          "archive": "data/ipt/redlistplantslux2025/archive",
+          "category_term": "threatStatus"
+        }
+      ]
+    }
+  ],
+  "warnings": []
+}

@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="appbar.js?v=12041316"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Species Invader</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<script>
+  if (new URLSearchParams(location.search).get("embed") === "1") document.documentElement.classList.add("embed");
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ground: #e8ede7; --ink: #14211d; --soft: #33453d; --muted: #4a5a53; --line: #c9d3cb; --hair: #dde4de;
+          --moss: #2f6b4f; --amber: #8f5c0e; --rowan: #b3261e; --serif: 'Newsreader', Georgia, serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.5 'Public Sans', system-ui, sans-serif; }
+  a { color: var(--moss); } a:hover { color: #1f4a36; }
+  a:focus-visible { outline: 3px solid #1d5fa8; outline-offset: 3px; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+  header.bar { background: var(--ink); color: #f3f6f2; }
+  header.bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; padding-top: 12px; padding-bottom: 12px; }
+  .brand { display: flex; align-items: center; gap: 12px; color: #f3f6f2; text-decoration: none; font-weight: 700; font-size: 19px; min-height: 44px; }
+  .brand:hover { color: #fff; }
+  header.bar nav { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-left: auto; }
+  header.bar nav a { color: #f3f6f2; text-decoration: none; padding: 10px 14px; border-radius: 4px; font-size: 16px; }
+  header.bar nav a[aria-current] { background: #f3f6f2; color: var(--ink); font-weight: 600; }
+  html.embed header.bar { display: none; }
+  h1, h2 { font-family: var(--serif); font-weight: 500; margin: 0; }
+  h1 { font-size: clamp(38px, 5vw, 62px); line-height: 1.06; letter-spacing: -0.01em; }
+  h2 { font-size: 34px; line-height: 1.15; }
+  h3 { margin: 0; font-size: 20px; font-weight: 700; }
+  p { margin: 0; }
+  section { padding: 40px 0; border-top: 1px solid var(--line); }
+  section.hero { border-top: 0; padding: 64px 0 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 40px 56px; }
+  .lede { font-size: 20px; color: var(--soft); max-width: 34em; }
+  .intro { color: var(--soft); max-width: 40em; margin: 8px 0 28px; }
+  .small { font-size: 15px; color: var(--muted); }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+  .btn { display: inline-block; text-decoration: none; font-weight: 600; padding: 13px 22px; border-radius: 4px; border: 1px solid var(--moss); }
+  .btn.primary { background: var(--moss); color: #fff; } .btn.primary:hover { background: #24543e; color: #fff; }
+  .btn.plain { background: #fff; color: var(--ink); border-color: #9fb0a5; } .btn.plain:hover { border-color: var(--ink); color: var(--ink); }
+  .sheet { background: #fff; border: 1px solid var(--line); border-radius: 4px; }
+  .cards { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+  .cards > * { padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+  .cards p { color: var(--soft); font-size: 16px; }
+  .num { font-family: var(--serif); font-size: 40px; line-height: 1; color: var(--moss); }
+  a.sheet { text-decoration: none; color: var(--ink); } a.sheet:hover { border-color: var(--moss); color: var(--ink); }
+  a.sheet .q { font-family: var(--serif); font-style: italic; font-size: 19px; }
+  a.sheet .go { margin-top: auto; font-weight: 600; color: var(--moss); text-decoration: underline; }
+  .sci { font-family: var(--serif); font-style: italic; }
+  .example { flex: 1 1 460px; min-width: 0; padding: 20px; display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch; }
+  .example svg { flex: 1 1 220px; min-width: 200px; max-height: 430px; }
+  .example .facts { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 14px; justify-content: center; font-size: 15px; }
+  .facts ul { margin: 0; padding: 0; list-style: none; }
+  .facts li { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--hair); padding: 8px 0; }
+  .facts li b { font-weight: 600; white-space: nowrap; }
+  .meter { height: 10px; background: var(--ground); border-radius: 2px; overflow: hidden; }
+  .meter i { display: block; height: 10px; background: var(--amber); }
+  .split { display: flex; flex-wrap: wrap; gap: 32px 56px; align-items: flex-start; }
+  .chat { flex: 1 1 420px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 12px; font-size: 16px; }
+  .chat .q { align-self: flex-end; max-width: 85%; background: var(--ink); color: #f3f6f2; padding: 10px 14px; border-radius: 4px; }
+  .chat .a { align-self: flex-start; max-width: 90%; background: #eef3ee; border: 1px solid var(--hair); padding: 10px 14px; border-radius: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px solid var(--hair); }
+  .chips span { border: 1px solid #9fb0a5; border-radius: 4px; padding: 8px 12px; font-size: 15px; }
+  dl.figures { margin: 0 0 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+  dl.figures div { padding: 20px; } dl.figures dt { font-size: 15px; color: var(--muted); }
+  dl.figures dd { margin: 4px 0 0; font-size: 34px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 40px; font-size: 16px; }
+  .sources div { padding: 14px 0; border-top: 1px solid var(--line); } .sources b { display: block; font-weight: 600; }
+  .sources span { color: var(--muted); }
+  .dark > * { background: var(--ink); color: #f3f6f2; border-radius: 4px; padding: 22px; gap: 8px; }
+  .dark .step { font-size: 15px; color: #a9c9b4; } .dark p { color: #d5ddd6; } .dark h3 { font-size: 19px; }
+  footer { background: var(--ink); color: #d5ddd6; font-size: 15px; margin-top: 72px; }
+  footer .wrap { padding-top: 24px; padding-bottom: 24px; display: flex; flex-wrap: wrap; gap: 8px 32px; justify-content: space-between; }
+  @media (max-width: 600px) { .wrap { padding: 0 18px; } section.hero { padding: 36px 0; } h2 { font-size: 28px; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="home.html"><img src="logo.svg" alt="" width="32" height="32"><span>Species Invader</span></a>
+    <nav aria-label="Main">
+      <a href="home.html" aria-current="page">Home</a>
+      <a data-app="/introduce" href="introduce.html">Introduce a species</a>
+      <a data-app="/explore" href="./">Explorer</a>
+      <a data-app="/about" href="about.html">About</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+      <h1>What happens if an invasive species arrives here?</h1>
+      <p class="lede">Pick a species from the European Union's invasive list, drop it anywhere in Luxembourg, and see what the country's open nature records say: can it settle, what would it eat, and which threatened species live nearby.</p>
+      <div class="actions">
+        <a class="btn primary" data-app="/introduce" href="introduce.html">Introduce a species</a>
+        <a class="btn plain" data-app="/explore" href="./">Explore the map</a>
+      </div>
+      <p class="small">Built in two days at the Open data x Biodiversity hackathon, from public data only.</p>
+    </div>
+
+    <div class="sheet example">
+      <svg role="img" aria-label="Map of Luxembourg in 2 km squares, with a species dropped near the Moselle in the south-east" viewBox="0 0 320 450">
+        <defs>
+          <clipPath id="lux"><path d="M150 12 L186 30 L202 72 L192 112 L216 150 L242 190 L266 230 L288 272 L272 312 L282 352 L256 402 L212 428 L160 416 L110 432 L70 402 L58 352 L80 302 L60 252 L74 202 L96 152 L90 102 L116 52 Z"/></clipPath>
+          <pattern id="cells" width="20" height="20" patternUnits="userSpaceOnUse"><rect x="1" y="1" width="18" height="18" fill="#dfe8e0"/></pattern>
+        </defs>
+        <g clip-path="url(#lux)">
+          <rect width="320" height="450" fill="#f3f6f2"/><rect width="320" height="450" fill="url(#cells)"/>
+          <g fill="#a9c9b4"><rect x="121" y="61" width="18" height="18"/><rect x="141" y="101" width="18" height="18"/><rect x="101" y="161" width="18" height="18"/><rect x="161" y="181" width="18" height="18"/><rect x="181" y="221" width="18" height="18"/><rect x="81" y="241" width="18" height="18"/><rect x="121" y="281" width="18" height="18"/><rect x="201" y="301" width="18" height="18"/><rect x="101" y="341" width="18" height="18"/><rect x="221" y="361" width="18" height="18"/><rect x="161" y="381" width="18" height="18"/></g>
+          <g fill="#6f9f82"><rect x="141" y="141" width="18" height="18"/><rect x="121" y="221" width="18" height="18"/><rect x="161" y="261" width="18" height="18"/><rect x="141" y="321" width="18" height="18"/><rect x="181" y="341" width="18" height="18"/><rect x="121" y="381" width="18" height="18"/></g>
+          <g fill="#2f6b4f"><rect x="141" y="301" width="18" height="18"/><rect x="161" y="321" width="18" height="18"/><rect x="161" y="341" width="18" height="18"/><rect x="101" y="361" width="18" height="18"/></g>
+          <path d="M300 250 C 268 268 262 300 250 330 C 242 352 246 380 232 430" fill="none" stroke="#2b6f9e" stroke-width="5" stroke-linecap="round"/>
+          <path d="M150 200 C 168 250 150 300 170 350 C 176 372 160 400 150 430" fill="none" stroke="#7fb0cf" stroke-width="3" stroke-linecap="round"/>
+          <path d="M200 340 L262 332 L270 372 L246 408 L204 396 Z" fill="none" stroke="#14211d" stroke-width="2.5" stroke-dasharray="6 4"/>
+        </g>
+        <path d="M150 12 L186 30 L202 72 L192 112 L216 150 L242 190 L266 230 L288 272 L272 312 L282 352 L256 402 L212 428 L160 416 L110 432 L70 402 L58 352 L80 302 L60 252 L74 202 L96 152 L90 102 L116 52 Z" fill="none" stroke="#7d9084" stroke-width="1.5"/>
+        <circle cx="236" cy="366" r="20" fill="#e0a13a" fill-opacity="0.28"/><circle cx="236" cy="366" r="9" fill="#8f5c0e" stroke="#fff" stroke-width="3"/>
+      </svg>
+      <div class="facts">
+        <div><div style="font-weight: 700; font-size: 18px">Asian hornet</div><div class="sci" style="font-size: 17px; color: var(--muted)">Vespa velutina</div></div>
+        <p id="ex-place">Dropped at Remerschen: Schengen (canton Remich), 1.2 km from the Moselle.</p>
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px"><b style="font-weight: 600">Establishment indicator</b><b style="color: var(--amber)"><span id="ex-score">98</span> of 100</b></div>
+          <div class="meter" aria-hidden="true"><i id="ex-bar" style="width: 98%"></i></div>
+        </div>
+        <ul>
+          <li><span>Nearest record of it</span><b id="ex-near">30 m</b></li>
+          <li><span>Its records within 5 km</span><b id="ex-recs">25</b></li>
+          <li><span>Known prey recorded within 5 km</span><b id="ex-prey">110 taxa</b></li>
+        </ul>
+        <p class="small">A real result from the tool. An indicator for discussion, not a prediction.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <p class="intro">Three steps, about a minute. No account, nothing to install.</p>
+    <ol class="cards">
+      <li class="sheet"><div class="num">1</div><h3>Pick a species</h3><p>Choose one of the <span id="n-invasive">114</span> species on the EU list of invasive alien species, with its photo and whether it is already recorded in Luxembourg.</p></li>
+      <li class="sheet"><div class="num">2</div><h3>Drop it on the map</h3><p>Drag the tile to any place. The page tells you the commune, the nearest river and whether the spot is in a protected area.</p></li>
+      <li class="sheet"><div class="num">3</div><h3>Read what it means</h3><p>An indicator of how likely it is to settle, the prey it would find there with their Red List status, and how it has spread year by year.</p></li>
+    </ol>
+  </section>
+
+  <section id="screens">
+    <h2 style="margin-bottom: 28px">Three screens, three questions</h2>
+    <div class="cards">
+      <a class="sheet" data-app="/introduce" href="introduce.html">
+        <svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#8f5c0e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 35 C 12 25 8 20 8 14 a12 12 0 0 1 24 0 c0 6 -4 11 -12 21 z"/><circle cx="20" cy="14" r="4"/></svg>
+        <h3>Introduce a species</h3><p class="q">What if it arrives here?</p>
+        <p>The what-if tool: establishment indicator, prey at risk, nearest record, where it and its prey are recorded.</p><span class="go">Open the tool</span>
+      </a>
+      <a class="sheet" data-app="/explore" href="./">
+        <svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#2f6b4f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9 L15 5 L25 9 L35 5 V31 L25 35 L15 31 L5 35 Z"/><path d="M15 5 V31 M25 9 V35"/></svg>
+        <h3>Explorer</h3><p class="q">What has been recorded, and where?</p>
+        <p>Every record in 2 km squares. Filter by species, year, commune, river or Natura 2000 site, and see where each record comes from.</p><span class="go">Open the explorer</span>
+      </a>
+      <a class="sheet" data-app="/notebook" data-app-only href="./">
+        <svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#2f6b4f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 34 H34"/><path d="M11 34 V22 M20 34 V10 M29 34 V17"/></svg>
+        <h3>Notebook</h3><p class="q">How is it changing?</p>
+        <p>Records per year, invasive species over time, and a table of threatened and invasive species with how widely each is found.</p><span class="go">Open the notebook</span>
+      </a>
+    </div>
+  </section>
+
+  <section>
+    <div class="split">
+      <div style="flex: 1 1 340px; min-width: 0">
+        <h2 style="margin-bottom: 12px">Ask the data in plain words</h2>
+        <p style="color: var(--soft); max-width: 30em; margin-bottom: 14px">An assistant sits beside every screen. It reads the same database, knows which screen you are on and where you dropped a species, and can draw a chart or a map as its answer.</p>
+        <p class="small" style="max-width: 32em">It reports recorded presence, not population size, and says so when a question goes beyond what the records can show.</p>
+      </div>
+      <div class="sheet chat">
+        <div class="q">Which invasive species has the most records since 2020?</div>
+        <div class="a">The raccoon <span class="sci">(Procyon lotor)</span>, Luxembourg's most recorded invasive species since 2020.</div>
+        <div class="chips"><span>What would 1,000 raccoons eat in a year?</span><span>Forecast Asian hornet squares for 2028</span><span>Threatened plants along the Alzette</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>The data behind it</h2>
+    <p class="intro">Everything comes from public sources, loaded as published. Each record keeps its source and licence; every source, licence and credit is on the <a data-app="/about" href="about.html">About</a> screen.</p>
+    <dl class="figures">
+      <div class="sheet"><dt>Records</dt><dd id="n-records">–</dd></div>
+      <div class="sheet"><dt>Species and other taxa</dt><dd id="n-taxa">–</dd></div>
+      <div class="sheet"><dt>Sources</dt><dd id="n-sources">–</dd></div>
+      <div class="sheet"><dt>Invasive species on the EU list</dt><dd id="n-invasive2" style="color: var(--amber)">114</dd></div>
+    </dl>
+    <div class="sources">
+      <div><b>National Museum of Natural History</b><span>Observations, collections and project records</span></div>
+      <div><b>Water management agency</b><span>Fish atlas, water quality surveys, river network</span></div>
+      <div><b>Citizen science</b><span>iNaturalist, Observation.org, naturgucker</span></div>
+      <div><b>European Union</b><span>List of invasive alien species of Union concern</span></div>
+      <div><b>Red List of vascular plants 2025</b><span>Threat category for each plant species</span></div>
+      <div><b>Geoportal and data.public.lu</b><span>Communes, cantons, Natura 2000 sites</span></div>
+    </div>
+  </section>
+
+  <section style="padding-bottom: 0">
+    <h2>Generated from a model, not written by hand</h2>
+    <p class="intro">The app is built with <a href="https://github.com/BESSER-PEARL/BESSER" target="_blank" rel="noopener">BESSER</a>, the open-source low-code platform of the Luxembourg Institute of Science and Technology (LIST). You describe the data, the screens and the assistant as models, and BESSER generates the running app from them. Point it at another country's open data and the same steps produce the same app.</p>
+    <ol class="cards dark">
+      <li><div class="step">Step 1</div><h3>Open data in a standard format</h3><p>Darwin Core archives, the format museums and GBIF publish in.</p></li>
+      <li><div class="step">Step 2</div><h3>A data model, read from the files</h3><p>Our importer turns any archive into a BESSER model you can open and edit.</p></li>
+      <li><div class="step">Step 3</div><h3>Database, app and assistant</h3><p>All three are generated from that model, so they always agree.</p></li>
+    </ol>
+    <p style="margin-top: 20px"><a data-app="/about" href="about.html#besser" style="font-weight: 600">See the model and how it is built</a></p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Open data x Biodiversity hackathon, GovTech Lab Luxembourg, 3 and 4 December 2026</span>
+    <span>Records show where a species was seen, not how many there are.</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  const EMBED = document.documentElement.classList.contains("embed");
+  // Inside the generated app (an iframe), links open the app's own screens in the whole window.
+  if (EMBED) {
+    let app = location.origin;
+    try { if (document.referrer) app = new URL(document.referrer).origin; } catch (e) { /* keep this origin */ }
+    document.querySelectorAll("a[data-app]").forEach(a => { a.href = app + a.dataset.app; a.target = "_top"; });
+  } else {
+    // served on its own, the Notebook screen does not exist: hide that card
+    document.querySelectorAll("a[data-app-only]").forEach(a => a.remove());
+  }
+  const fmt = n => Number(n).toLocaleString("en-GB");
+  const set = (id, text) => { const el = document.getElementById(id); if (el && text != null) el.textContent = text; };
+  const get = url => fetch(url).then(r => r.ok ? r.json() : Promise.reject(r.status));
+
+  get("api/summary").then(s => { set("n-records", fmt(s.records)); set("n-taxa", fmt(s.taxa)); }).catch(() => {});
+  get("api/sources").then(s => { const list = Array.isArray(s) ? s : s.sources || []; if (list.length) set("n-sources", fmt(list.length)); })
+    .catch(() => {});
+  get("api/introduce/candidates").then(c => {
+    const list = Array.isArray(c) ? c : Object.values(c).find(Array.isArray) || [];
+    if (list.length) { set("n-invasive", fmt(list.length)); set("n-invasive2", fmt(list.length)); }
+  }).catch(() => {});
+  // the example is a real assessment, refreshed from the tool's own endpoint
+  get("api/introduce/assess?species=Vespa%20velutina&lat=49.489&lon=6.352").then(a => {
+    if (a.indicator) { set("ex-score", a.indicator.score); document.getElementById("ex-bar").style.width = a.indicator.score + "%"; }
+    if (a.place && a.place.sentence) set("ex-place", a.place.sentence.replace(/^Landed in/, "Dropped at Remerschen:"));
+    if (a.nearest_record) { const km = a.nearest_record.distance_km; set("ex-near", km < 1 ? Math.round(km * 1000) + " m" : km.toFixed(1) + " km"); }
+    if (a.species_in_radius) set("ex-recs", fmt(a.species_in_radius.records));
+    if (a.diet && a.diet.prey) set("ex-prey", fmt(a.diet.prey.length) + " taxa");
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>
